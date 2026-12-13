@@ -1,0 +1,7 @@
+{
+  "dataDir": "%LOCALAPPDATA%\\R6-Local-Coach\\data",
+  "replayDir": "",
+  "dissectExe": "C:\\Tools\\r6-dissect\\r6-dissect.exe",
+  "gemini_api_key": "",
+  "teammates": []
+}

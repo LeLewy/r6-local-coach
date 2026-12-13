@@ -1,0 +1,30 @@
+# Secrets & lokale Konfiguration
+config.json
+r6_coach_config.json
+*.env
+
+# Lokale Spieldaten, Replays, CSVs & Caches
+data/
+*.csv
+*.json
+!config.example.json
+.ml_cache/
+_quarantine_replays/
+_backup_*/
+matches/
+ranked_matches/
+raw_json/
+
+# Optionale geschuetzte/lokale Spiel-Assets
+ui/assets/maps/
+
+# Python & Windows
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.DS_Store
+Thumbs.db
