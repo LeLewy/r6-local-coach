@@ -347,8 +347,11 @@ def main() -> None:
     if archive_dir.is_dir():
         by_key = {}
         def _match_key(item):
+            mid = str(item.get("matchID") or "").strip()
+            if mid:
+                return ("mid", mid)
             return (
-                str(item.get("matchID") or "").strip(),
+                "fallback",
                 str(item.get("sourceFolder") or "").strip(),
                 str(item.get("timestamp") or "").strip(),
             )
@@ -374,6 +377,15 @@ def main() -> None:
             reverse=True,
         )
 
+    dedup_map = {}
+    for item in all_summaries:
+        if not isinstance(item, dict):
+            continue
+        mid = str(item.get("matchID") or "").strip()
+        k = ("mid", mid) if mid else ("fb", str(item.get("sourceFolder") or "").strip(), str(item.get("timestamp") or "").strip())
+        if k not in dedup_map:
+            dedup_map[k] = item
+    all_summaries = sorted(dedup_map.values(), key=lambda m: str(m.get("timestamp") or ""), reverse=True)
     INDEX_FILE.write_text(json.dumps(all_summaries, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
