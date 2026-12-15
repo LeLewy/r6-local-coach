@@ -1,19 +1,20 @@
-import hashlib
 import csv
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
-import sys
-from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-import re
-from r6_paths import get_data_dir, CONFIG_FILE
+
+from r6_paths import CONFIG_FILE, get_data_dir
+
 try:
     from r6_compress import MAP_MAP
 except Exception:
     MAP_MAP = {}
+
 
 def normalize_map_name(raw) -> str:
     s = str(raw or "").strip()
@@ -26,10 +27,12 @@ def normalize_map_name(raw) -> str:
             return MAP_MAP[str(mid)]
     return s or "Unknown"
 
+
 UI_DIR = get_data_dir()
 RANKED_FILE = UI_DIR / "ranked_only.json"
 ROUNDS_CSV = UI_DIR / "r6_rounds_ml.csv"
 MATCHES_CSV = UI_DIR / "r6_matches_ml.csv"
+CACHE_DIR = UI_DIR / ".ml_cache"
 
 HARD_BREACHERS = {"Thermite", "Hibana", "Ace", "Maverick", "Striker"}
 WALL_DENIAL = {"Bandit", "Kaid", "Mute", "Tubarao"}
@@ -38,8 +41,9 @@ DEFENDER_OPS = {
     "Jager", "Bandit", "Frost", "Valkyrie", "Caveira", "Echo", "Mira", "Lesion",
     "Ela", "Vigil", "Maestro", "Alibi", "Clash", "Kaid", "Mozzie", "Warden",
     "Goyo", "Wamai", "Oryx", "Melusi", "Aruni", "Thunderbird", "Thorn",
-    "Azami", "Solis", "Fenrir", "Tubarao", "Skopos"
+    "Azami", "Solis", "Fenrir", "Tubarao", "Skopos",
 }
+
 
 def clean_feat_label(feat: str) -> str:
     for prefix in ("operator_", "map_", "effective_role_", "role_"):
@@ -53,8 +57,46 @@ def clean_feat_label(feat: str) -> str:
         "team_has_wall_denial": "Wall-Denial im Team",
         "revenge_traded_count": "Revenge-Trades",
         "is_overtime": "Overtime",
+        "tracker_out_dmg": "Tracker Outgoing Damage",
+        "tracker_in_dmg": "Tracker Incoming Damage",
+        "tracker_dmg_diff": "Tracker Damage Diff",
+        "tracker_out_hs_dmg": "Tracker Headshot Damage Out",
     }
     return mapping.get(feat, feat)
+
+
+def _extract_tracker_round_metrics(r: dict) -> dict:
+    td = r.get("trackerDamage")
+    if not isinstance(td, dict):
+        return {
+            "has_tracker_dmg": 0,
+            "tracker_out_dmg": 0,
+            "tracker_in_dmg": 0,
+            "tracker_dmg_diff": 0,
+            "tracker_out_hs_dmg": 0,
+            "tracker_in_hs_dmg": 0,
+            "tracker_opp_count": 0,
+        }
+
+    out_dmg = int(td.get("outgoingDamage") or 0)
+    in_dmg = int(td.get("incomingDamage") or 0)
+    out_zones = td.get("outgoingHitZones") if isinstance(td.get("outgoingHitZones"), dict) else {}
+    in_zones = td.get("incomingHitZones") if isinstance(td.get("incomingHitZones"), dict) else {}
+    opps = td.get("opponents") if isinstance(td.get("opponents"), list) else []
+
+    out_hs = int((out_zones.get("head") or {}).get("damage") or 0)
+    in_hs = int((in_zones.get("head") or {}).get("damage") or 0)
+
+    return {
+        "has_tracker_dmg": 1 if (out_dmg > 0 or in_dmg > 0 or len(opps) > 0) else 0,
+        "tracker_out_dmg": out_dmg,
+        "tracker_in_dmg": in_dmg,
+        "tracker_dmg_diff": out_dmg - in_dmg,
+        "tracker_out_hs_dmg": out_hs,
+        "tracker_in_hs_dmg": in_hs,
+        "tracker_opp_count": len(opps),
+    }
+
 
 def export_csvs() -> tuple[list[dict], list[dict]]:
     if not RANKED_FILE.exists():
@@ -77,6 +119,9 @@ def export_csvs() -> tuple[list[dict], list[dict]]:
         m_deaths = 0
         m_hs = 0
         m_untraded = 0
+        m_tr_rounds = 0
+        m_tr_out = 0
+        m_tr_in = 0
 
         for r in rounds:
             kills = r.get("kills") or []
@@ -101,6 +146,7 @@ def export_csvs() -> tuple[list[dict], list[dict]]:
 
             inferred_role = "Defense" if op_name in DEFENDER_OPS else ("Attack" if op_name != "Unknown" else (r.get("role") or "Unknown"))
             raw_role = r.get("role") or inferred_role
+            tr = _extract_tracker_round_metrics(r)
 
             row = {
                 "match_id": mid,
@@ -132,6 +178,13 @@ def export_csvs() -> tuple[list[dict], list[dict]]:
                 "team_has_hard_breach": 1 if (team_ops & HARD_BREACHERS) else 0,
                 "team_has_wall_denial": 1 if (team_ops & WALL_DENIAL) else 0,
                 "killer_operator": deaths[0].get("byOperator") if deaths else "",
+                "has_tracker_dmg": tr["has_tracker_dmg"],
+                "tracker_out_dmg": tr["tracker_out_dmg"],
+                "tracker_in_dmg": tr["tracker_in_dmg"],
+                "tracker_dmg_diff": tr["tracker_dmg_diff"],
+                "tracker_out_hs_dmg": tr["tracker_out_hs_dmg"],
+                "tracker_in_hs_dmg": tr["tracker_in_hs_dmg"],
+                "tracker_opp_count": tr["tracker_opp_count"],
                 "won_round": won,
             }
             round_rows.append(row)
@@ -141,6 +194,9 @@ def export_csvs() -> tuple[list[dict], list[dict]]:
             m_deaths += len(deaths)
             m_hs += hs_count
             m_untraded += untraded
+            m_tr_rounds += tr["has_tracker_dmg"]
+            m_tr_out += tr["tracker_out_dmg"]
+            m_tr_in += tr["tracker_in_dmg"]
 
         total_r = len(rounds)
         match_rows.append({
@@ -159,6 +215,10 @@ def export_csvs() -> tuple[list[dict], list[dict]]:
             "kd_ratio": round(m_kills / max(1, m_deaths), 3),
             "headshots": m_hs,
             "untraded_deaths": m_untraded,
+            "tracker_rounds": m_tr_rounds,
+            "tracker_out_dmg": m_tr_out,
+            "tracker_in_dmg": m_tr_in,
+            "tracker_dmg_diff": m_tr_out - m_tr_in,
             "won_match": 1 if m_wins > (total_r - m_wins) else 0,
         })
 
@@ -176,14 +236,19 @@ def export_csvs() -> tuple[list[dict], list[dict]]:
 
     return round_rows, match_rows
 
-CACHE_DIR = UI_DIR / ".ml_cache"
+
+def _file_sig(p: Path) -> tuple[str, int, int]:
+    try:
+        st = p.stat()
+        return (str(p), int(st.st_size), int(st.st_mtime_ns))
+    except OSError:
+        return (str(p), 0, 0)
+
 
 def _compute_ml_cache_key(filters: dict | None, selected_match_id: str | None) -> str:
     h = hashlib.sha256()
     for path in (RANKED_FILE, CONFIG_FILE, Path(__file__)):
-        h.update(str(path).encode("utf-8"))
-        if path.exists():
-            h.update(path.read_bytes())
+        h.update(json.dumps(_file_sig(path)).encode("utf-8"))
     payload = json.dumps(
         {"filters": filters or {}, "selected_match_id": selected_match_id},
         sort_keys=True,
@@ -240,14 +305,31 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         cat_cols = ["map", "effective_role", "operator"]
         num_cols = [
             "is_overtime", "stack_size", "got_opening_kill", "early_death_lt45s",
-            "revenge_traded_count", "team_has_hard_breach", "team_has_wall_denial"
+            "revenge_traded_count", "team_has_hard_breach", "team_has_wall_denial",
+            "tracker_out_dmg", "tracker_in_dmg", "tracker_dmg_diff",
         ]
-        X = pd.get_dummies(df[cat_cols + num_cols], columns=cat_cols, drop_first=False)
+        present_num = [c for c in num_cols if c in df.columns]
+        X = pd.get_dummies(df[cat_cols + present_num], columns=cat_cols, drop_first=False)
         y = df["won_round"].astype(int)
         if y.nunique() == 2 and len(df) >= 12:
-            clf = RandomForestClassifier(n_estimators=200, max_depth=4, min_samples_leaf=3, random_state=42, class_weight="balanced")
+            clf = RandomForestClassifier(
+                n_estimators=120,
+                max_depth=4,
+                min_samples_leaf=3,
+                n_jobs=1,
+                random_state=42,
+                class_weight="balanced",
+            )
             clf.fit(X, y)
-            perm = permutation_importance(clf, X, y, n_repeats=12, random_state=42, scoring="roc_auc")
+            perm = permutation_importance(
+                clf,
+                X,
+                y,
+                n_repeats=4,
+                n_jobs=1,
+                random_state=42,
+                scoring="roc_auc",
+            )
             best_feat, best_imp = max(zip(X.columns, perm.importances_mean), key=lambda x: x[1])
             if best_imp > 0.002:
                 top_feature_clean = clean_feat_label(best_feat)
@@ -270,13 +352,13 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         if deficit > 0:
             improve_candidates.append((
                 freq * deficit,
-                f"Improve: Dying within the first 45 seconds drops win rate to {wr_ey}% compared to {wr_en}% otherwise ({len(early_yes)}/{n} rounds). Drone before peeking or anchor longer early on."
+                f"Improve: Dying within the first 45 seconds drops win rate to {wr_ey}% compared to {wr_en}% otherwise ({len(early_yes)}/{n} rounds). Drone before peeking or anchor longer early on.",
             ))
         gain = max(0.0, wr_en - base_wr)
         if (len(early_no) / n) >= 0.5 and gain >= 0:
             keep_candidates.append((
                 (len(early_no) / n) * max(gain, 3.0),
-                f"Keep: Surviving past 45 seconds wins {wr_en}% of rounds ({len(early_no)}/{n} rounds). Keep playing into mid-round before taking risky duels."
+                f"Keep: Surviving past 45 seconds wins {wr_en}% of rounds ({len(early_no)}/{n} rounds). Keep playing into mid-round before taking risky duels.",
             ))
 
     atk_rounds = [r for r in sub if r.get("effective_role") == "Attack"]
@@ -289,14 +371,14 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         if deficit > 0:
             improve_candidates.append((
                 (len(atk_no_hb) / max(len(atk_rounds), 1)) * deficit,
-                f"Improve: Attack rounds without hard breach win {wr_no_hb}% versus {wr_hb}% with hard breach. Lock hard breach yourself whenever the lineup lacks it."
+                f"Improve: Attack rounds without hard breach win {wr_no_hb}% versus {wr_hb}% with hard breach. Lock hard breach yourself whenever the lineup lacks it.",
             ))
     if len(atk_with_hb) >= 3:
         wr_hb = _wr(atk_with_hb)
         if wr_hb >= base_wr:
             keep_candidates.append((
                 (len(atk_with_hb) / max(len(atk_rounds), 1)) * max(wr_hb - base_wr, 4.0),
-                f"Keep: Attack rounds with hard breach convert at {wr_hb}% across {len(atk_with_hb)} rounds. Keep consistent breach support in your attack comps."
+                f"Keep: Attack rounds with hard breach convert at {wr_hb}% across {len(atk_with_hb)} rounds. Keep consistent breach support in your attack comps.",
             ))
 
     def_rounds = [r for r in sub if r.get("effective_role") == "Defense"]
@@ -309,14 +391,14 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         if deficit > 0:
             improve_candidates.append((
                 (len(def_no_wd) / max(len(def_rounds), 1)) * deficit,
-                f"Improve: Defense rounds without wall denial win {wr_no_wd}% versus {wr_wd}% with wall denial. Bring wall denial yourself if the site setup misses it."
+                f"Improve: Defense rounds without wall denial win {wr_no_wd}% versus {wr_wd}% with wall denial. Bring wall denial yourself if the site setup misses it.",
             ))
     if len(def_with_wd) >= 3:
         wr_wd = _wr(def_with_wd)
         if wr_wd >= base_wr:
             keep_candidates.append((
                 (len(def_with_wd) / max(len(def_rounds), 1)) * max(wr_wd - base_wr, 4.0),
-                f"Keep: Defense rounds with wall denial win {wr_wd}% across {len(def_with_wd)} rounds. Keep that wall-denial structure intact."
+                f"Keep: Defense rounds with wall denial win {wr_wd}% across {len(def_with_wd)} rounds. Keep that wall-denial structure intact.",
             ))
 
     opk_yes = [r for r in sub if r.get("got_opening_kill") == 1]
@@ -326,13 +408,13 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         if wr_opk >= base_wr:
             keep_candidates.append((
                 (len(opk_yes) / n) * max(wr_opk - base_wr, 5.0),
-                f"Keep: Getting the opening kill wins {wr_opk}% of rounds ({len(opk_yes)} rounds). Keep winning early duels and convert man advantages calmly."
+                f"Keep: Getting the opening kill wins {wr_opk}% of rounds ({len(opk_yes)} rounds). Keep winning early duels and convert man advantages calmly.",
             ))
         elif len(opk_no) >= 3:
             wr_nopk = _wr(opk_no)
             improve_candidates.append((
                 (len(opk_yes) / n) * max(wr_nopk - wr_opk, 3.0),
-                f"Improve: Rounds with an opening kill win {wr_opk}%. Slow down after the first pick and avoid overpeeking man advantages."
+                f"Improve: Rounds with an opening kill win {wr_opk}%. Slow down after the first pick and avoid overpeeking man advantages.",
             ))
 
     rev_yes = [r for r in sub if (r.get("revenge_traded_count") or 0) > 0]
@@ -341,7 +423,22 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         if wr_rev >= base_wr:
             keep_candidates.append((
                 (len(rev_yes) / n) * max(wr_rev - base_wr, 4.0),
-                f"Keep: Trade and refrag presence wins {wr_rev}% of rounds ({len(rev_yes)} rounds). Stay close to teammates so follow-up trades happen fast."
+                f"Keep: Trade and refrag presence wins {wr_rev}% of rounds ({len(rev_yes)} rounds). Stay close to teammates so follow-up trades happen fast.",
+            ))
+
+    tr_sub = [r for r in sub if r.get("has_tracker_dmg") == 1]
+    if len(tr_sub) >= 3:
+        tr_pos = [r for r in tr_sub if (r.get("tracker_dmg_diff") or 0) > 0]
+        tr_neg = [r for r in tr_sub if (r.get("tracker_dmg_diff") or 0) < 0]
+        if len(tr_pos) >= 2 and _wr(tr_pos) >= base_wr:
+            keep_candidates.append((
+                (len(tr_pos) / n) * max(_wr(tr_pos) - base_wr, 2.5),
+                f"Keep: You win {_wr(tr_pos)}% of tracked rounds when your tracker damage differential is positive across {len(tr_pos)} rounds. Keep winning your damage exchanges and trading cleanly.",
+            ))
+        if len(tr_neg) >= 2 and _wr(tr_neg) < base_wr:
+            improve_candidates.append((
+                (len(tr_neg) / n) * (base_wr - _wr(tr_neg)),
+                f"Improve: Your win rate drops to {_wr(tr_neg)}% in tracked rounds with a negative damage differential across {len(tr_neg)} rounds. Avoid taking unfavored damage trades and disengage when losing an exchange.",
             ))
 
     by_map = {}
@@ -358,12 +455,12 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         if w_wr < base_wr:
             improve_candidates.append((
                 (w_n / n) * (base_wr - w_wr),
-                f"Improve: {w_mp} is at {w_wr}% across {w_n} rounds. Run structured site takes and clear push plans on {w_mp} rather than taking improvised duels."
+                f"Improve: {w_mp} is at {w_wr}% across {w_n} rounds. Run structured site takes and clear push plans on {w_mp} rather than taking improvised duels.",
             ))
         if b_wr > base_wr:
             keep_candidates.append((
                 (b_n / n) * (b_wr - base_wr),
-                f"Keep: {b_mp} is strong at {b_wr}% across {b_n} rounds. Stick with the setups that already work on {b_mp}."
+                f"Keep: {b_mp} is strong at {b_wr}% across {b_n} rounds. Stick with the setups that already work on {b_mp}.",
             ))
 
     notes = []
@@ -386,7 +483,14 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
             m_untr = sum(r["untraded_deaths"] for r in m_sub)
             early_txt = f"{m_early} early death (<=45s)" if m_early == 1 else f"{m_early} early deaths (<=45s)"
             untr_txt = f"{m_untr} Untraded Death" if m_untr == 1 else f"{m_untr} Untraded Deaths"
-            summary += f" · Selected match ({normalize_map_name(m_sub[0]['map'])}): {early_txt} and {untr_txt}."
+            tr_out = sum(r.get("tracker_out_dmg", 0) for r in m_sub if r.get("has_tracker_dmg") == 1)
+            tr_in = sum(r.get("tracker_in_dmg", 0) for r in m_sub if r.get("has_tracker_dmg") == 1)
+            tr_sent = (
+                f" Tracker damage came to {tr_out} outgoing versus {tr_in} incoming."
+                if (tr_out > 0 or tr_in > 0)
+                else ""
+            )
+            summary += f" | Selected match: On {normalize_map_name(m_sub[0]['map'])}, you had {early_txt} and {untr_txt}.{tr_sent}"
 
     result = {
         "ok": True,
@@ -398,6 +502,7 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         "cached": False,
     }
     try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
         tmp_file = cache_file.with_suffix(".json.tmp")
         tmp_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
         tmp_file.replace(cache_file)

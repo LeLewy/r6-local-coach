@@ -690,7 +690,7 @@
       <button id="watcherBtn" class="toggle-off" onclick="toggleWatcher()" title="Toggle auto-sync after match ends">Auto-Sync: ...</button>
       <button id="syncBtn" class="primary" onclick="runSync()">Refresh</button>
       <button onclick="openFolder()" title="Open data folder">CSVs / Folder</button>
-      <button type="button" class="btn" id="copyGeminiPromptBtn" title="Copy current data and coaching prompt for a new Gemini chat">Copy for Gemini</button>
+      <button type="button" class="btn" id="copyGeminiPromptBtn" title="Copy current stats and coaching prompt to paste into any AI">Copy AI Prompt</button>
       <button onclick="openSettings()" title="Open settings">⚙</button>
     </div>
   </header>
@@ -1221,12 +1221,21 @@ function renderCoachStructured(data) {
   let matchNote = data.matchNote || "";
 
   if (!improve && !keep && typeof data.summary === "string" && data.summary.includes(" | ")) {
-    const matchSplit = data.summary.split(" \u00b7 Gew\u00e4hltes Match ");
-    if (matchSplit[1] && !matchNote) matchNote = matchSplit[1].replace(/\.$/, "");
-    const mainPart = matchSplit[0];
-    const colonIdx = mainPart.indexOf(": ");
-    if (colonIdx !== -1 && !headline) headline = mainPart.slice(0, colonIdx);
-    const rest = colonIdx !== -1 ? mainPart.slice(colonIdx + 2) : mainPart;
+    let rawSummary = data.summary;
+    const matchMarkers = [" | Selected match: ", " \u00b7 Selected match ", " ? Selected match ", " \u00b7 Gew\u00e4hltes Match "];
+    for (const marker of matchMarkers) {
+      if (rawSummary.includes(marker)) {
+        const partsSplit = rawSummary.split(marker);
+        rawSummary = partsSplit[0];
+        if (partsSplit[1] && !matchNote) {
+          matchNote = partsSplit[1].replace(/^[\s?\u00b7?]+|[.]+$/g, "").trim();
+        }
+        break;
+      }
+    }
+    const colonIdx = rawSummary.indexOf(": ");
+    if (colonIdx !== -1 && !headline) headline = rawSummary.slice(0, colonIdx);
+    const rest = colonIdx !== -1 ? rawSummary.slice(colonIdx + 2) : rawSummary;
     for (const seg of rest.split(" | ")) {
       const s = seg.trim();
       if (s.startsWith("Improve:") && !improve) improve = s.replace(/^Improve:\s*/, "");
@@ -2256,6 +2265,20 @@ const matchArr = bucketSeries(sortedMatches, activeWin);
       }
     });
 
+    const trackerBlocks = [];
+    document.querySelectorAll(".round-card, .match-card, [data-tracker-out], [data-tracker-in]").forEach((el) => {
+      const outAttr = Number(el.getAttribute("data-tracker-out") || NaN);
+      const inAttr = Number(el.getAttribute("data-tracker-in") || NaN);
+      if (Number.isFinite(outAttr) || Number.isFinite(inAttr)) {
+        trackerBlocks.push(`out=${Number.isFinite(outAttr) ? outAttr : 0}, in=${Number.isFinite(inAttr) ? inAttr : 0}`);
+      }
+    });
+    const dmgSummaryTexts = Array.from(document.querySelectorAll("*"))
+      .map((el) => (el.childElementCount === 0 ? cleanText(el) : ""))
+      .filter((t) => /tracker\s*(out|in|damage)/i.test(t) || /^out\s*\d+.*in\s*\d+/i.test(t))
+      .filter((t, i, arr) => t && t.length <= 140 && arr.indexOf(t) === i)
+      .slice(0, 8);
+
     const activeFilters = Array.from(document.querySelectorAll("select, input[type='search'], #matesFilterInput"))
       .map((ctrl) => {
         const k = ctrl.id || ctrl.name || "filter";
@@ -2265,7 +2288,7 @@ const matchArr = bucketSeries(sortedMatches, activeWin);
       .filter(Boolean);
 
     return [
-      "You are my dedicated Rainbow Six Siege performance and coaching analyst. Ignore code, server, or UI topics; analyze only my gameplay and match data and give me concise, actionable tipsps für Ranked/Playstyle.",
+      "You are my dedicated Rainbow Six Siege performance and coaching analyst. Ignore code, server, or UI topics; analyze only my gameplay and match data and give me concise, actionable tips for Ranked and my playstyle.",
       "",
       "Please structure your response into:",
       "1. Diagnosis (KOST %, untraded deaths, ATK vs. DEF balance, notable trends)",
@@ -2274,7 +2297,8 @@ const matchArr = bucketSeries(sortedMatches, activeWin);
       "",
       activeFilters.length ? `Active filters: ${activeFilters.join(", ")}` : "Active filters: ALL",
       "Dashboard-Daten:",
-      ...blocks.slice(0, 22)
+      ...blocks.slice(0, 22),
+      ...(dmgSummaryTexts.length ? ["Tracker.gg-Schadensdaten:", ...dmgSummaryTexts.map((x) => `- ${x}`)] : [])
     ].join("\n");
   }
 
