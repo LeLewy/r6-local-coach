@@ -34,6 +34,7 @@ OPERATOR_MAP: dict[int, str] = {
 }
 
 MAP_MAP: dict[int, str] = {
+    398899676157: "Fortress",
     454245490351: "Tower",
     441842102525: "Emerald Plains",
     409325881472: "Villa",
@@ -46,7 +47,7 @@ MAP_MAP: dict[int, str] = {
     436375283234: "Coastline",
     441408792952: "Kanal",
     446546313105: "House",
-    419965653950: "CalypsoCasino",
+    419965653950: "Calypso Casino",
     459939189294: "Presidential Plane",
 }
 
@@ -74,26 +75,42 @@ def resolve_match_type(raw_mt: str | None) -> str | None:
     return s
 
 def resolve_map(raw_map_name: str, site: str) -> str:
+    canonical = {
+        "CalypsoCasino": "Calypso Casino",
+        "Calypso Casino": "Calypso Casino",
+        "ClubHouse": "Clubhouse",
+        "Clubhouse": "Clubhouse",
+        "KafeDostoyevsky": "Kafe Dostoyevsky",
+        "Kafe Dostoyevsky": "Kafe Dostoyevsky",
+        "NighthavenLabs": "Nighthaven Labs",
+        "Nighthaven Labs": "Nighthaven Labs",
+        "Plane": "Presidential Plane",
+        "Presidential Plane": "Presidential Plane",
+        "ThemePark": "Theme Park",
+        "Theme Park": "Theme Park",
+        "EmeraldPlains": "Emerald Plains",
+        "Emerald Plains": "Emerald Plains",
+        "HerefordBase": "Hereford Base",
+        "Hereford Base": "Hereford Base",
+        "StadiumAlpha": "Stadium Alpha",
+        "Stadium Alpha": "Stadium Alpha",
+        "StadiumBravo": "Stadium Bravo",
+        "Stadium Bravo": "Stadium Bravo",
+    }
     raw = (raw_map_name or "").strip()
     if raw.startswith("Map(") and raw.endswith(")"):
         inner = raw[4:-1]
         if inner.isdigit():
             mid = int(inner)
             if mid in MAP_MAP:
-                return MAP_MAP[mid]
+                return canonical.get(MAP_MAP[mid], MAP_MAP[mid])
     if raw:
         for suffix in ("Y10", "Y11"):
             if raw.endswith(suffix) and len(raw) > len(suffix):
                 raw = raw[: -len(suffix)]
-        if raw in ("CalypsoCasino", "Calypso Casino"):
-            return "House"
-        if raw == "House":
-            return "CalypsoCasino"
-        if raw == "Plane":
-            return "Presidential Plane"
-        return raw
-    return SITE_TO_MAP.get(site, "Unknown")
-
+        return canonical.get(raw, raw)
+    mapped_site = SITE_TO_MAP.get(site, "Unknown")
+    return canonical.get(mapped_site, mapped_site)
 def resolve_operator(op_obj: dict) -> str:
     oid = op_obj.get("id")
     if oid in OPERATOR_MAP:

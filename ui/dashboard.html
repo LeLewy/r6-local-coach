@@ -1099,6 +1099,7 @@ function opIconHtml(opName) {
 }
 
 const MAP_ID_ALIASES = {
+  "398899676157": "Fortress",
   "409325881472": "Villa",
   "430788891316": "Theme Park",
   "439976373310": "Lair",
@@ -1109,15 +1110,39 @@ const MAP_ID_ALIASES = {
   "441825219764": "Outback",
       "436375283234": "Coastline",
       "441408792952": "Kanal",
-    "446546313105": "House",     "419965653950": "CalypsoCasino", "459939189294": "Presidential Plane",
+    "446546313105": "House",     "419965653950": "Calypso Casino", "459939189294": "Presidential Plane",
 };
 function normalizeMapLabel(raw) {
-  if (String(raw || "").trim() === "Plane") return "Presidential Plane";
-  const s = String(raw || "").trim();
+  const canonical = {
+    "CalypsoCasino": "Calypso Casino",
+    "Calypso Casino": "Calypso Casino",
+    "ClubHouse": "Clubhouse",
+    "Clubhouse": "Clubhouse",
+    "KafeDostoyevsky": "Kafe Dostoyevsky",
+    "Kafe Dostoyevsky": "Kafe Dostoyevsky",
+    "NighthavenLabs": "Nighthaven Labs",
+    "Nighthaven Labs": "Nighthaven Labs",
+    "Plane": "Presidential Plane",
+    "Presidential Plane": "Presidential Plane",
+    "ThemePark": "Theme Park",
+    "Theme Park": "Theme Park",
+    "EmeraldPlains": "Emerald Plains",
+    "Emerald Plains": "Emerald Plains",
+    "HerefordBase": "Hereford Base",
+    "Hereford Base": "Hereford Base",
+    "StadiumAlpha": "Stadium Alpha",
+    "Stadium Alpha": "Stadium Alpha",
+    "StadiumBravo": "Stadium Bravo",
+    "Stadium Bravo": "Stadium Bravo"
+  };
+  let s = String(raw || "").trim();
+  s = s.replace(/(Y10|Y11)$/i, "");
+  if (canonical[s]) return canonical[s];
   const m = s.match(/^Map\((\d+)\)$/i) || s.match(/^(\d+)$/);
   const id = m ? m[1] : null;
   if (id && MAP_ID_ALIASES[id]) {
-    return MAP_ID_ALIASES[id];
+    const mapped = MAP_ID_ALIASES[id];
+    return canonical[mapped] || mapped;
   }
   return s || "Unknown";
 }
