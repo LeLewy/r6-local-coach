@@ -300,8 +300,18 @@ def build_summary(input_path: Path, output_path: Path) -> dict:
                     "nextTeamKillDeltaSec": next_team_kill_dt,
                 })
 
-        rnd_num = r.get("roundNumber")
-        rnd_tracker = tracker_by_round.get(int(rnd_num)) if isinstance(rnd_num, (int, float)) else None
+        raw_rnd = r.get("roundNumber")
+        has_zero_based = any(
+            isinstance(x.get("roundNumber"), (int, float)) and int(x.get("roundNumber")) == 0
+            for x in rounds if isinstance(x, dict)
+        )
+        if isinstance(raw_rnd, (int, float)):
+            rnd_num = int(raw_rnd) + 1 if has_zero_based else int(raw_rnd)
+        else:
+            rnd_num = len(compressed_rounds) + 1
+        if rnd_num <= 0:
+            rnd_num = len(compressed_rounds) + 1
+        rnd_tracker = tracker_by_round.get(rnd_num)
         if rnd_tracker:
             enriched_rounds_count += 1
             tracker_out_total += int(rnd_tracker.get("outgoingDamage") or 0)

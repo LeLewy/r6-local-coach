@@ -1781,7 +1781,7 @@ async function updateStyleFindings() {
         return `
           <div class="round-item ${r.wonRound ? "win-border" : "loss-border"}">
             <div class="round-head">
-              <span>R${r.roundNumber} · ${r._effRole} · ${opIconHtml(r.operator)}<strong>${r.operator || "?"}</strong></span>
+              <span>R${Math.max(1, Number(r.roundNumber || 1))} · ${r._effRole} · ${opIconHtml(r.operator)}<strong>${r.operator || "?"}</strong></span>
               <span class="${r.wonRound ? "good" : "bad"}">${r.wonRound ? "WIN" : "LOSS"}</span>
             </div>
             <div class="round-meta">${r.site || ""}${mates}</div>
