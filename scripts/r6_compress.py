@@ -76,7 +76,8 @@ def resolve_match_type(raw_mt: str | None) -> str | None:
 
 def resolve_map(raw_map_name: str, site: str) -> str:
     canonical = {
-        "House": "Calypso Casino",
+        "CalypsoCasino": "House",
+        "Calypso Casino": "House",
         "House": "Calypso Casino",
         "ClubHouse": "Clubhouse",
         "Clubhouse": "Clubhouse",
