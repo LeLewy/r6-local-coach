@@ -46,8 +46,8 @@ MAP_MAP: dict[int, str] = {
     441825219764: "Outback",
     436375283234: "Coastline",
     441408792952: "Kanal",
-    446546313105: "House",
-    419965653950: "Calypso Casino",
+    446546313105: "Calypso Casino",
+    419965653950: "House",
     459939189294: "Presidential Plane",
 }
 
