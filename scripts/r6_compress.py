@@ -145,27 +145,18 @@ def resolve_round_outcome(r: dict, my_team, my_op: str | None) -> tuple[str | No
 
     return my_role, won_round
 
-def _load_tracker_damage_safe(match_timestamp) -> dict[int, dict]:
+def _load_tracker_damage_safe(match_timestamp, match_id: str | None = None) -> dict[int, dict]:
     try:
         try:
             from scripts.r6_tracker_enricher import load_round_damage_by_round
         except ImportError:
             from r6_tracker_enricher import load_round_damage_by_round
 
-        ts_ms: int | None = None
-        if isinstance(match_timestamp, (int, float)):
-            ts_ms = int(match_timestamp * 1000) if match_timestamp < 1e12 else int(match_timestamp)
-        elif isinstance(match_timestamp, str) and match_timestamp.strip():
-            s = match_timestamp.strip()
-            if s.isdigit():
-                raw_i = int(s)
-                ts_ms = raw_i * 1000 if raw_i < 1e12 else raw_i
-            else:
-                from datetime import datetime
-                dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-                ts_ms = int(dt.timestamp() * 1000)
+        mid_clean = str(match_id or "").strip()
+        if not mid_clean:
+            return {}
 
-        res = load_round_damage_by_round(match_timestamp_ms=ts_ms)
+        res = load_round_damage_by_round(match_timestamp_ms=None, match_id=mid_clean)
         return res if isinstance(res, dict) else {}
     except Exception:
         return {}
@@ -186,7 +177,7 @@ def build_summary(input_path: Path, output_path: Path) -> dict:
     all_friends_seen: set[str] = set()
 
 
-    tracker_by_round = _load_tracker_damage_safe(timestamp)
+    tracker_by_round = _load_tracker_damage_safe(timestamp, match_id=match_id)
     enriched_rounds_count = 0
     tracker_out_total = 0
     tracker_inc_total = 0
