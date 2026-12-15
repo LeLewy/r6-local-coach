@@ -302,11 +302,19 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
         from sklearn.inspection import permutation_importance
 
         df = pd.DataFrame(sub)
-        cat_cols = ["map", "effective_role", "operator"]
+        raw_site = df["site"].fillna("").astype(str).str.strip() if "site" in df.columns else pd.Series([""] * len(df))
+        known_mask = raw_site.ne("") & raw_site.str.lower().ne("unknown")
+        df["has_known_site"] = known_mask.astype(int)
+        site_combo = df["map"].astype(str) + " | " + df["effective_role"].astype(str) + " | " + raw_site
+        site_combo = site_combo.where(known_mask, "NoSite")
+        site_counts = site_combo.value_counts()
+        df["site_bucket"] = site_combo.where(site_combo.map(site_counts) >= 5, "Other")
+
+        cat_cols = ["map", "effective_role", "operator", "site_bucket"]
         num_cols = [
             "is_overtime", "stack_size", "got_opening_kill", "early_death_lt45s",
             "revenge_traded_count", "team_has_hard_breach", "team_has_wall_denial",
-            "tracker_out_dmg", "tracker_in_dmg", "tracker_dmg_diff",
+            "has_known_site", "tracker_out_dmg", "tracker_in_dmg", "tracker_dmg_diff",
         ]
         present_num = [c for c in num_cols if c in df.columns]
         X = pd.get_dummies(df[cat_cols + present_num], columns=cat_cols, drop_first=False)
@@ -461,6 +469,36 @@ def run_ml_analysis(filters: dict | None = None, selected_match_id: str | None =
             keep_candidates.append((
                 (b_n / n) * (b_wr - base_wr),
                 f"Keep: {b_mp} is strong at {b_wr}% across {b_n} rounds. Stick with the setups that already work on {b_mp}.",
+            ))
+
+    by_site = {}
+    for r in sub:
+        s_name = str(r.get("site") or "").strip()
+        if not s_name or s_name.lower() == "unknown":
+            continue
+        role_name = str(r.get("effective_role") or "")
+        if role_name not in ("Attack", "Defense"):
+            continue
+        by_site.setdefault((r["map"], role_name, s_name), []).append(r)
+
+    site_rates = [
+        (mp, rl, sn, len(rs), _wr(rs))
+        for (mp, rl, sn), rs in by_site.items() if len(rs) >= 4
+    ]
+    if site_rates:
+        worst_site = min(site_rates, key=lambda x: x[4])
+        best_site = max(site_rates, key=lambda x: x[4])
+        w_mp, w_rl, w_sn, w_n, w_wr = worst_site
+        b_mp, b_rl, b_sn, b_n, b_wr = best_site
+        if w_wr < base_wr - 5.0:
+            improve_candidates.append((
+                (w_n / n) * (base_wr - w_wr),
+                f"Improve: On {w_mp} ({w_rl}), {w_sn} sits at {w_wr}% across {w_n} rounds. Review utility timing and entry or hold angles on that site.",
+            ))
+        if b_wr > base_wr + 5.0:
+            keep_candidates.append((
+                (b_n / n) * (b_wr - base_wr),
+                f"Keep: On {b_mp} ({b_rl}), {b_sn} performs well at {b_wr}% across {b_n} rounds. Keep executing your proven plan on that site.",
             ))
 
     notes = []

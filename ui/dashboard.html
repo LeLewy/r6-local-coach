@@ -531,6 +531,66 @@
   }
   #mapBarsBox::-webkit-scrollbar { width: 6px; }
   #mapBarsBox::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+  #mapSiteBreakdownBox {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #mapSiteBreakdownBox.is-visible { display: flex; }
+  .site-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .site-col {
+    background: rgba(15, 23, 42, 0.42);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .site-col-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted, #94a3b8);
+    display: flex;
+    justify-content: space-between;
+  }
+  .site-item { display: flex; flex-direction: column; gap: 3px; }
+  .site-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .site-name {
+    color: #e2e8f0;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site-meta {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+  }
+  .site-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.15);
+    overflow: hidden;
+  }
+  .site-fill-atk { height: 100%; background: var(--atk, #f97316); border-radius: 999px; }
+  .site-fill-def { height: 100%; background: var(--def, #38bdf8); border-radius: 999px; }
 </style>
 <style id="coachExtraTrendsCss">
   .extra-trends-grid {
@@ -1644,6 +1704,85 @@ async function updateStyleFindings() {
           </div>
         `;
       }).join("") || `<div class="hint">No maps for filter.</div>`;
+
+      let siteBox = document.getElementById("mapSiteBreakdownBox");
+      if (!siteBox) {
+        const mapBox = document.getElementById("mapBarsBox");
+        if (mapBox && mapBox.parentElement) {
+          siteBox = document.createElement("div");
+          siteBox.id = "mapSiteBreakdownBox";
+          mapBox.parentElement.appendChild(siteBox);
+        }
+      }
+      if (siteBox) {
+        if (mapList.length === 1) {
+          const activeMap = mapList[0][0];
+          const siteAgg = { Attack: {}, Defense: {} };
+          let missingSiteCount = 0;
+          for (const { round: r, effRole } of pairs) {
+            const mName = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(r.map || "Unknown") : (r.map || "Unknown");
+            if (mName !== activeMap) continue;
+            if (effRole !== "Attack" && effRole !== "Defense") continue;
+            const rawSite = String(r.site || "").trim();
+            if (!rawSite || rawSite.toLowerCase() === "unknown") {
+              missingSiteCount += 1;
+              continue;
+            }
+            if (!siteAgg[effRole][rawSite]) {
+              siteAgg[effRole][rawSite] = { r: 0, w: 0, k: 0, d: 0 };
+            }
+            const entry = siteAgg[effRole][rawSite];
+            entry.r += 1;
+            if (r.wonRound) entry.w += 1;
+            entry.k += (r.kills || []).length;
+            entry.d += (r.deaths || []).length;
+          }
+
+          const renderSiteCol = (roleLabel, bucket, fillClass) => {
+            const items = Object.entries(bucket).sort((a, b) => {
+              const wrA = a[1].w / Math.max(1, a[1].r);
+              const wrB = b[1].w / Math.max(1, b[1].r);
+              if (Math.abs(wrB - wrA) > 0.001) return wrB - wrA;
+              return b[1].r - a[1].r;
+            });
+            if (!items.length) {
+              return `<div class="site-col"><div class="site-col-title"><span>${roleLabel} Sites</span><span>?</span></div><div class="hint">Keine Site-Daten</div></div>`;
+            }
+            const rowsHtml = items.map(([sName, st]) => {
+              const pct = Math.round((st.w / st.r) * 100);
+              const kd = (st.k / Math.max(1, st.d)).toFixed(2);
+              const shortName = sName.replace(/\bRoom\b/gi, "").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim();
+              return `
+                <div class="site-item" title="${escHtml(sName)} ? ${st.w}/${st.r} wins, ${st.k}K/${st.d}D (${kd} K/D)">
+                  <div class="site-item-top">
+                    <span class="site-name">${escHtml(shortName)}</span>
+                    <span class="site-meta"><strong class="${wrClass(pct)}">${pct}%</strong> (${st.w}/${st.r}) ? ${kd} K/D</span>
+                  </div>
+                  <div class="site-track"><div class="${fillClass}" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join("");
+            return `<div class="site-col"><div class="site-col-title"><span>${roleLabel} Sites</span><span>${items.length}</span></div>${rowsHtml}</div>`;
+          };
+
+          const noteHtml = missingSiteCount > 0
+            ? `<div class="hint" style="font-size:11px;">${missingSiteCount} Runde(n) ohne erfasste Bombsite ausgeblendet.</div>`
+            : "";
+
+          siteBox.innerHTML = `
+            <div class="site-grid">
+              ${renderSiteCol("Attack", siteAgg.Attack, "site-fill-atk")}
+              ${renderSiteCol("Defense", siteAgg.Defense, "site-fill-def")}
+            </div>
+            ${noteHtml}
+          `;
+          siteBox.classList.add("is-visible");
+        } else {
+          siteBox.innerHTML = "";
+          siteBox.classList.remove("is-visible");
+        }
+      }
+
 
       // Timing Histogram (0-45s, 45-90s, 90-135s, 135s+)
       const buckets = [
