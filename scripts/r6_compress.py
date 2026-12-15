@@ -45,6 +45,9 @@ MAP_MAP: dict[int, str] = {
     441825219764: "Outback",
     436375283234: "Coastline",
     441408792952: "Kanal",
+    446546313105: "House",
+    419965653950: "CalypsoCasino",
+    459939189294: "Presidential Plane",
 }
 
 SITE_TO_MAP = {
@@ -82,6 +85,12 @@ def resolve_map(raw_map_name: str, site: str) -> str:
         for suffix in ("Y10", "Y11"):
             if raw.endswith(suffix) and len(raw) > len(suffix):
                 raw = raw[: -len(suffix)]
+        if raw in ("CalypsoCasino", "Calypso Casino"):
+            return "House"
+        if raw == "House":
+            return "CalypsoCasino"
+        if raw == "Plane":
+            return "Presidential Plane"
         return raw
     return SITE_TO_MAP.get(site, "Unknown")
 
@@ -118,6 +127,32 @@ def resolve_round_outcome(r: dict, my_team, my_op: str | None) -> tuple[str | No
 
     return my_role, won_round
 
+def _load_tracker_damage_safe(match_timestamp) -> dict[int, dict]:
+    try:
+        try:
+            from scripts.r6_tracker_enricher import load_round_damage_by_round
+        except ImportError:
+            from r6_tracker_enricher import load_round_damage_by_round
+
+        ts_ms: int | None = None
+        if isinstance(match_timestamp, (int, float)):
+            ts_ms = int(match_timestamp * 1000) if match_timestamp < 1e12 else int(match_timestamp)
+        elif isinstance(match_timestamp, str) and match_timestamp.strip():
+            s = match_timestamp.strip()
+            if s.isdigit():
+                raw_i = int(s)
+                ts_ms = raw_i * 1000 if raw_i < 1e12 else raw_i
+            else:
+                from datetime import datetime
+                dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+                ts_ms = int(dt.timestamp() * 1000)
+
+        res = load_round_damage_by_round(match_timestamp_ms=ts_ms)
+        return res if isinstance(res, dict) else {}
+    except Exception:
+        return {}
+
+
 def build_summary(input_path: Path, output_path: Path) -> dict:
     data = json.loads(input_path.read_text(encoding="utf-8"))
     rounds = data.get("rounds", [])
@@ -131,6 +166,14 @@ def build_summary(input_path: Path, output_path: Path) -> dict:
     unknown_maps: dict[str, list[str]] = {}
     all_ops: dict[int, dict] = {}
     all_friends_seen: set[str] = set()
+
+
+    tracker_by_round = _load_tracker_damage_safe(timestamp)
+    enriched_rounds_count = 0
+    tracker_out_total = 0
+    tracker_inc_total = 0
+    tracker_out_zones: dict[str, dict[str, int]] = {}
+    tracker_inc_zones: dict[str, dict[str, int]] = {}
 
     for r in rounds:
         players = r.get("players", [])
@@ -239,8 +282,23 @@ def build_summary(input_path: Path, output_path: Path) -> dict:
                     "nextTeamKillDeltaSec": next_team_kill_dt,
                 })
 
-        compressed_rounds.append({
-            "roundNumber": r.get("roundNumber"),
+        rnd_num = r.get("roundNumber")
+        rnd_tracker = tracker_by_round.get(int(rnd_num)) if isinstance(rnd_num, (int, float)) else None
+        if rnd_tracker:
+            enriched_rounds_count += 1
+            tracker_out_total += int(rnd_tracker.get("outgoingDamage") or 0)
+            tracker_inc_total += int(rnd_tracker.get("incomingDamage") or 0)
+            for z, info in (rnd_tracker.get("outgoingHitZones") or {}).items():
+                b = tracker_out_zones.setdefault(str(z), {"hits": 0, "damage": 0})
+                b["hits"] += int((info or {}).get("hits") or 0)
+                b["damage"] += int((info or {}).get("damage") or 0)
+            for z, info in (rnd_tracker.get("incomingHitZones") or {}).items():
+                b = tracker_inc_zones.setdefault(str(z), {"hits": 0, "damage": 0})
+                b["hits"] += int((info or {}).get("hits") or 0)
+                b["damage"] += int((info or {}).get("damage") or 0)
+
+        round_entry = {
+            "roundNumber": rnd_num,
             "map": map_name,
             "site": site,
             "role": my_role,
@@ -252,7 +310,10 @@ def build_summary(input_path: Path, output_path: Path) -> dict:
             "kills": my_kills,
             "deaths": my_deaths,
             "untradedDeaths": sum(1 for d in my_deaths if not d["revengeTradedWithin8s"]),
-        })
+        }
+        if rnd_tracker:
+            round_entry["trackerDamage"] = rnd_tracker
+        compressed_rounds.append(round_entry)
 
     total_kills = sum(len(x["kills"]) for x in compressed_rounds)
     total_deaths = sum(len(x["deaths"]) for x in compressed_rounds)
@@ -272,6 +333,19 @@ def build_summary(input_path: Path, output_path: Path) -> dict:
             "deaths": total_deaths,
             "headshotPct": round((total_hs / total_kills) * 100, 1) if total_kills else 0.0,
             "untradedDeaths": total_untraded,
+            **(
+                {
+                    "trackerRoundsEnriched": enriched_rounds_count,
+                    "trackerOutgoingDamage": tracker_out_total,
+                    "trackerIncomingDamage": tracker_inc_total,
+                    "trackerHitZones": {
+                        "outgoing": tracker_out_zones,
+                        "incoming": tracker_inc_zones,
+                    },
+                }
+                if enriched_rounds_count > 0
+                else {}
+            ),
         },
         "operatorsInMatch": all_ops,
         "unknownOperatorsSeen": unknown_ops,

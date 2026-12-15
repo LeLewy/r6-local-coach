@@ -1109,8 +1109,10 @@ const MAP_ID_ALIASES = {
   "441825219764": "Outback",
       "436375283234": "Coastline",
       "441408792952": "Kanal",
+    "446546313105": "House",     "419965653950": "CalypsoCasino", "459939189294": "Presidential Plane",
 };
 function normalizeMapLabel(raw) {
+  if (String(raw || "").trim() === "Plane") return "Presidential Plane";
   const s = String(raw || "").trim();
   const m = s.match(/^Map\((\d+)\)$/i) || s.match(/^(\d+)$/);
   const id = m ? m[1] : null;
@@ -1691,7 +1693,31 @@ async function updateStyleFindings() {
       updateStyleFindings();
     }
 
-    function renderRounds(entry) {
+    
+        function renderTrackerRoundHtml(r) {
+          const td = r && r.trackerDamage;
+          if (!td || typeof td !== "object") return "";
+          const outDmg = Number(td.outgoingDamage || 0);
+          const incDmg = Number(td.incomingDamage || 0);
+          const fmtZones = (zObj) => {
+            if (!zObj || typeof zObj !== "object") return "";
+            return Object.entries(zObj)
+              .map(([zone, info]) => {
+                const hits = Number((info && info.hits) || 0);
+                const dmg = Number((info && info.damage) || 0);
+                return `${escHtml(zone)} (${hits}h/${dmg}d)`;
+              })
+              .join(", ");
+          };
+          const outZ = fmtZones(td.outgoingHitZones);
+          const incZ = fmtZones(td.incomingHitZones);
+          const parts = [`Dmg Out ${outDmg} / In ${incDmg}`];
+          if (outZ) parts.push(`Out Zones: ${outZ}`);
+          if (incZ) parts.push(`In Zones: ${incZ}`);
+          return `<div class="round-meta">Tracker.gg ? ${parts.join(" ? ")}</div>`;
+        }
+
+      function renderRounds(entry) {
       const box = document.getElementById("roundsBox");
       const heading = document.getElementById("roundsHeading");
       const onlyLosses = document.getElementById("onlyLossToggle").checked;
@@ -1737,6 +1763,7 @@ async function updateStyleFindings() {
             </div>
             <div class="round-meta">${r.site || ""}${mates}</div>
             ${tagsHtml}
+            ${renderTrackerRoundHtml(r)}
           </div>
         `;
       }).join("") || `<div class="hint">No rounds for this filter in this match.</div>`;
