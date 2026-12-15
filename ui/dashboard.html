@@ -282,6 +282,61 @@
     .round-item.win-border { border-left: 3px solid var(--good); }
     .round-item.loss-border { border-left: 3px solid var(--bad); }
     .round-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+
+    .dmg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .dmg-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; padding: 2px 8px; border-radius: 6px;
+      background: var(--panel-3); border: 1px solid var(--border);
+    }
+    .dmg-chip.out { border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+    .dmg-chip.in { border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    details.dmg-zones { margin-top: 6px; }
+    details.dmg-zones > summary {
+      cursor: pointer; list-style: none; font-size: 11px; color: var(--muted);
+      user-select: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    details.dmg-zones > summary::-webkit-details-marker { display: none; }
+    .dmg-zones-grid { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+    .dmg-zone-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .dmg-zone-lbl { font-size: 10.5px; color: var(--muted); min-width: 56px; }
+    .zpill {
+      font-size: 10.5px; padding: 1px 6px; border-radius: 5px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border); color: var(--text);
+    }
+    .zpill.hs { border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+
+
+    .dmg-opp-table {
+      display: flex; flex-direction: column; gap: 6px; margin-top: 8px;
+    }
+    .dmg-opp-row {
+      display: grid;
+      grid-template-columns: minmax(120px, 1.3fr) minmax(110px, 0.9fr) minmax(120px, 1.3fr);
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+    @media (max-width: 720px) {
+      .dmg-opp-row { grid-template-columns: 1fr; }
+    }
+    .dmg-side-dealt { color: #86efac; }
+    .dmg-side-taken { color: #fca5a5; text-align: right; }
+    @media (max-width: 720px) {
+      .dmg-side-taken { text-align: left; }
+    }
+    .dmg-opp-center { text-align: center; font-weight: 600; color: var(--text); }
+    .dmg-opp-op { display: block; font-size: 10px; color: var(--muted); font-weight: 500; }
+    .dmg-opp-zones { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .dmg-side-taken .dmg-opp-zones { justify-content: flex-end; }
+    @media (max-width: 720px) {
+      .dmg-side-taken .dmg-opp-zones { justify-content: flex-start; }
+    }
+
     .round-meta { color: var(--muted); font-size: 12px; margin-top: 8px; }
     .event-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .etag {
@@ -1717,30 +1772,120 @@ async function updateStyleFindings() {
     }
 
     
+        function formatHitZoneName(raw) {
+          const s = String(raw || "").trim().toLowerCase();
+          const map = {
+            head: "Head",
+            body: "Body",
+            chest: "Chest",
+            stomach: "Stomach",
+            pelvis: "Pelvis",
+            neck: "Neck",
+            left_arm: "L. Arm",
+            right_arm: "R. Arm",
+            left_upper_arm: "L. Upper Arm",
+            right_upper_arm: "R. Upper Arm",
+            left_forearm: "L. Forearm",
+            right_forearm: "R. Forearm",
+            left_hand: "L. Hand",
+            right_hand: "R. Hand",
+            left_leg: "L. Leg",
+            right_leg: "R. Leg",
+            left_upper_leg: "L. Upper Leg",
+            right_upper_leg: "R. Upper Leg",
+            left_lower_leg: "L. Lower Leg",
+            right_lower_leg: "R. Lower Leg",
+            left_foot: "L. Foot",
+            right_foot: "R. Foot",
+          };
+          if (map[s]) return map[s];
+          return s.split("_").filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+        }
+
         function renderTrackerRoundHtml(r) {
           const td = r && r.trackerDamage;
           if (!td || typeof td !== "object") return "";
           const outDmg = Number(td.outgoingDamage || 0);
           const incDmg = Number(td.incomingDamage || 0);
-          const fmtZones = (zObj) => {
-            if (!zObj || typeof zObj !== "object") return "";
+
+          const sumHits = (zObj) => {
+            if (!zObj || typeof zObj !== "object") return 0;
+            return Object.values(zObj).reduce((acc, v) => acc + Number((v && v.hits) || 0), 0);
+          };
+
+          const buildZonePills = (zObj, isOut) => {
+            if (!zObj || typeof zObj !== "object") return [];
             return Object.entries(zObj)
               .map(([zone, info]) => {
                 const hits = Number((info && info.hits) || 0);
                 const dmg = Number((info && info.damage) || 0);
-                return `${escHtml(zone)} (${hits}h/${dmg}d)`;
+                return { zone, hits, dmg };
               })
-              .join(", ");
+              .filter(x => x.hits > 0 || x.dmg > 0)
+              
+              .map(x => {
+                const isHead = isOut && String(x.zone).toLowerCase() === "head";
+                const lbl = escHtml(formatHitZoneName(x.zone));
+                return `<span class="zpill${isHead ? " hs" : ""}">${lbl}: ${x.dmg} (${x.hits}h)</span>`;
+              });
           };
-          const outZ = fmtZones(td.outgoingHitZones);
-          const incZ = fmtZones(td.incomingHitZones);
-          const parts = [`Dmg Out ${outDmg} / In ${incDmg}`];
-          if (outZ) parts.push(`Out Zones: ${outZ}`);
-          if (incZ) parts.push(`In Zones: ${incZ}`);
-          return `<div class="round-meta">Tracker.gg ? ${parts.join(" ? ")}</div>`;
+
+          const outHitsTotal = sumHits(td.outgoingHitZones);
+          const incHitsTotal = sumHits(td.incomingHitZones);
+
+          const summaryBar = `
+            <div class="dmg-bar">
+              <span class="dmg-chip out">Out <strong>${outDmg}</strong><span>(${outHitsTotal}h)</span></span>
+              <span class="dmg-chip in">In <strong>${incDmg}</strong><span>(${incHitsTotal}h)</span></span>
+            </div>
+          `;
+
+          const opps = Array.isArray(td.opponents) ? td.opponents : [];
+          const activeOpps = opps.filter(o => {
+            if (!o || typeof o !== "object") return false;
+            return Number(o.outgoingDamage || 0) > 0 || Number(o.incomingDamage || 0) > 0;
+          });
+
+          if (!activeOpps.length) return summaryBar;
+
+          const rowsHtml = activeOpps.map(o => {
+            const pName = escHtml(o.playerName || "Opponent");
+            const pOp = escHtml(o.operator || "");
+            const oOut = Number(o.outgoingDamage || 0);
+            const oIn = Number(o.incomingDamage || 0);
+            const oOutHits = sumHits(o.outgoingHitLocations);
+            const oInHits = sumHits(o.incomingHitLocations);
+            const oOutPills = buildZonePills(o.outgoingHitLocations, true);
+            const oInPills = buildZonePills(o.incomingHitLocations, false);
+
+            return `
+              <div class="dmg-opp-row">
+                <div class="dmg-side-dealt">
+                  <div>Dealt: <strong>${oOut}</strong> (${oOutHits}h)</div>
+                  ${oOutPills.length ? `<div class="dmg-opp-zones">${oOutPills.join("")}</div>` : ""}
+                </div>
+                <div class="dmg-opp-center">
+                  <div>${pName}</div>
+                  ${pOp ? `<span class="dmg-opp-op">${pOp}</span>` : ""}
+                </div>
+                <div class="dmg-side-taken">
+                  <div>Taken: <strong>${oIn}</strong> (${oInHits}h)</div>
+                  ${oInPills.length ? `<div class="dmg-opp-zones">${oInPills.join("")}</div>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            ${summaryBar}
+            <details class="dmg-zones">
+              <summary>Opponents (${activeOpps.length})</summary>
+              <div class="dmg-opp-table">${rowsHtml}</div>
+            </details>
+          `;
         }
 
-      function renderRounds(entry) {
+            function renderRounds(entry) {
       const box = document.getElementById("roundsBox");
       const heading = document.getElementById("roundsHeading");
       const onlyLosses = document.getElementById("onlyLossToggle").checked;
@@ -1772,7 +1917,7 @@ async function updateStyleFindings() {
             txt: `${fmtSec(d.timeInSeconds)} Death vs ${d.byOperator || d.by} · ${extra}`
           });
         }
-        events.sort((a, b) => a.t - b.t);
+        events.sort((a, b) => b.t - a.t);
 
         const tagsHtml = events.length ? `<div class="event-tags">${events.map(e => `<span class="etag ${e.cls}">${e.txt}</span>`).join("")}</div>`
           : `<div class="event-tags"><span class="etag">Survived without kill/death event</span></div>`;
