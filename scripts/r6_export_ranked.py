@@ -19,6 +19,18 @@ def main() -> None:
 
     all_matches = json.loads(ALL_INDEX.read_text(encoding="utf-8"))
     raw_list = list(all_matches) if isinstance(all_matches, list) else []
+    seen_ids = set()
+    deduped_all = []
+    for m in raw_list:
+        if not isinstance(m, dict):
+            continue
+        k = m.get("matchID") or m.get("sourceFolder") or m.get("timestamp")
+        if k:
+            if k in seen_ids:
+                continue
+            seen_ids.add(k)
+        deduped_all.append(m)
+    raw_list = deduped_all
     exported_matches = [
         m for m in raw_list
         if str((m or {}).get("matchType") or "").strip() not in ("3v3", "MatchType(6)")
