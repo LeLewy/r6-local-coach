@@ -4,7 +4,9 @@ r6_coach_config.json
 *.env
 
 # Lokale Spieldaten, Replays, CSVs & Caches
-data/
+data/*
+!data/.gitkeep
+!data/dashboard.html
 *.csv
 *.json
 !config.example.json

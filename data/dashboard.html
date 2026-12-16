@@ -1,0 +1,3010 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Siege Coach — Player</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #151b23;
+      --panel-2: #1c2430;
+      --panel-3: #222c3a;
+      --border: #2a3441;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --atk: #f97316;
+      --def: #3b82f6;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Segoe UI, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(13, 17, 23, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand span { color: var(--muted); font-size: 12.5px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button, input[type="text"], input[type="password"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+    }
+    button, select { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: #46566b; }
+    input[type="text"], input[type="password"] { cursor: text; }
+    button.primary {
+      background: var(--accent);
+      color: #071018;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    button.ghost-warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+    button.danger {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    button.toggle-on {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      font-weight: 600;
+    }
+    button.toggle-off {
+      border-color: var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    main { max-width: 1460px; margin: 0 auto; padding: 18px 24px 48px; }
+
+    /* KPI Strip */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi-card { position: relative; overflow: hidden; }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 700; margin-top: 3px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .kpi-bar { height: 4px; background: var(--panel-3); border-radius: 99px; margin-top: 8px; overflow: hidden; }
+    .kpi-bar > span { display: block; height: 100%; border-radius: 99px; }
+
+    /* Insights Banner */
+    .insights-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 980px) { .insights-grid { grid-template-columns: 1fr; } }
+    .diagnosis {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+    .style-box {
+      background: rgba(34, 197, 94, 0.07);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-left: 4px solid var(--good);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+
+    /* Visual Charts Grid */
+    .vis-grid-top {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .vis-grid-mid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1080px) {
+      .vis-grid-top, .vis-grid-mid { grid-template-columns: 1fr; }
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 { margin: 0; font-size: 14.5px; font-weight: 600; }
+    .legend { display: flex; gap: 12px; font-size: 11.5px; color: var(--muted); align-items: center; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+    /* Map Visual Bars */
+    .map-bars { display: flex; flex-direction: column; gap: 10px; }
+    .map-row {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      flex: 0 0 auto;
+      min-height: 84px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .map-row:hover { border-color: var(--accent); }
+    .map-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 6px; }
+    .map-row-meta { display: flex; gap: 10px; font-size: 12px; color: var(--muted); align-items: center; }
+    .dual-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .side-track { background: var(--panel-3); height: 8px; border-radius: 99px; overflow: hidden; position: relative; }
+    .side-fill-atk { background: var(--atk); height: 100%; border-radius: 99px; }
+    .side-fill-def { background: var(--def); height: 100%; border-radius: 99px; }
+    .side-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+
+    /* Timing Histogram */
+    .timing-bars {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      align-items: end;
+      height: 170px;
+      padding-top: 12px;
+    }
+    .t-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+    .t-pair { display: flex; gap: 6px; align-items: flex-end; height: 115px; width: 100%; justify-content: center; }
+    .t-bar {
+      width: 22px;
+      border-radius: 6px 6px 2px 2px;
+      min-height: 4px;
+      position: relative;
+      transition: height 0.25s ease;
+    }
+    .t-bar span {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .t-lbl { font-size: 11.5px; font-weight: 600; margin-top: 8px; text-align: center; }
+    .t-sub { font-size: 10.5px; color: var(--muted); text-align: center; }
+
+    /* Operator Cards & Stack Pills */
+    .op-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 640px) { .op-split { grid-template-columns: 1fr; } }
+    .op-group-title { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+    .op-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .stack-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .stack-chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    /* Match & Round Review */
+    .review-grid {
+      display: grid;
+      grid-template-columns: 0.95fr 1.25fr;
+      gap: 16px;
+    }
+    @media (max-width: 1024px) { .review-grid { grid-template-columns: 1fr; } }
+    .match-list { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow: auto; }
+    .match-item {
+      position: relative;
+      overflow: hidden;
+      flex: 0 0 auto;
+      min-height: 84px;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.82) 0%, rgba(15, 23, 42, 0.56) 50%, rgba(15, 23, 42, 0.84) 100%), var(--map-bg, none), var(--panel-2);
+      background-size: cover, cover, auto;
+      background-position: center, center, center;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .match-item > * { position: relative; z-index: 1; }
+    .match-item:hover { border-color: #46566b; }
+    .match-item.selected {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+    .round-list { display: flex; flex-direction: column; gap: 8px; max-height: 460px; overflow: auto; }
+    .round-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+    .round-item.win-border { border-left: 3px solid var(--good); }
+    .round-item.loss-border { border-left: 3px solid var(--bad); }
+    .round-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+
+    .dmg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .dmg-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; padding: 2px 8px; border-radius: 6px;
+      background: var(--panel-3); border: 1px solid var(--border);
+    }
+    .dmg-chip.out { border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+    .dmg-chip.in { border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    details.dmg-zones { margin-top: 6px; }
+    details.dmg-zones > summary {
+      cursor: pointer; list-style: none; font-size: 11px; color: var(--muted);
+      user-select: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    details.dmg-zones > summary::-webkit-details-marker { display: none; }
+    .dmg-zones-grid { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+    .dmg-zone-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .dmg-zone-lbl { font-size: 10.5px; color: var(--muted); min-width: 56px; }
+    .zpill {
+      font-size: 10.5px; padding: 1px 6px; border-radius: 5px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border); color: var(--text);
+    }
+    .zpill.hs { border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
+
+
+    .dmg-opp-table {
+      display: flex; flex-direction: column; gap: 6px; margin-top: 8px;
+    }
+    .dmg-opp-row {
+      display: grid;
+      grid-template-columns: minmax(120px, 1.3fr) minmax(110px, 0.9fr) minmax(120px, 1.3fr);
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+    @media (max-width: 720px) {
+      .dmg-opp-row { grid-template-columns: 1fr; }
+    }
+    .dmg-side-dealt { color: #86efac; }
+    .dmg-side-taken { color: #fca5a5; text-align: right; }
+    @media (max-width: 720px) {
+      .dmg-side-taken { text-align: left; }
+    }
+    .dmg-opp-center { text-align: center; font-weight: 600; color: var(--text); }
+    .dmg-opp-op { display: block; font-size: 10px; color: var(--muted); font-weight: 500; }
+    .dmg-opp-zones { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .dmg-side-taken .dmg-opp-zones { justify-content: flex-end; }
+    @media (max-width: 720px) {
+      .dmg-side-taken .dmg-opp-zones { justify-content: flex-start; }
+    }
+
+    .round-meta { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .event-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .etag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--panel-3);
+      border: 1px solid var(--border);
+    }
+    .etag.kill { border-color: rgba(34, 197, 94, 0.4); color: #86efac; }
+    .etag.death-traded { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+    .etag.death-untraded { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--panel-3);
+      border: 1px solid var(--border);
+    }
+    .pill button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0 2px;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .pill button:hover { color: var(--bad); }
+    .good { color: var(--good); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    .sync-log {
+      margin-bottom: 14px;
+      background: #0b0e12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      display: none;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 520px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-head h2 { margin: 0; font-size: 16px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .row-inline { display: flex; gap: 8px; align-items: center; }
+    .row-inline input { flex: 1; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    svg text { font-family: Segoe UI, system-ui, sans-serif; }
+  .style-box { position: relative; }
+  .coach-thinking-badge {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    opacity: 0.72;
+    margin-left: 10px;
+    white-space: nowrap;
+  }
+  .coach-thinking-badge.is-active { display: inline-flex; }
+  .coach-thinking-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: coachPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes coachPulse {
+    0%, 100% { opacity: 0.25; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  
+#diagnosisBox {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.diag-chip {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.diag-chip-label {
+  font-size: 11px;
+  opacity: 0.72;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.diag-chip-val {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.diag-chip-sub {
+  font-size: 11px;
+  opacity: 0.72;
+}
+.diag-focus {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  opacity: 0.9;
+}
+@media (max-width: 900px) {
+  #diagnosisBox { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+<style id="coachStructuredStyles">
+  #styleBox { position: relative; display: flex; flex-direction: column; gap: 8px; padding-right: 28px; }
+  .coach-structured-body { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+  .coach-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; }
+  .coach-headline { font-weight: 600; color: #f8fafc; }
+  .coach-match-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(148, 163, 184, 0.14); color: #e2e8f0; }
+  .coach-row { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.4; background: rgba(15, 23, 42, 0.45); }
+  .coach-row-improve { border-left: 3px solid #f59e0b; }
+  .coach-row-keep { border-left: 3px solid #22c55e; }
+  .coach-tag { flex: 0 0 auto; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 6px; border-radius: 4px; }
+  .coach-row-improve .coach-tag { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+  .coach-row-keep .coach-tag { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+</style>
+<style id="coachVisualPolish">
+  .diag-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .diag-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(148, 163, 184, 0.12); }
+  .diag-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; }
+  .diag-val { font-size: 16px; font-weight: 700; color: #f8fafc; }
+  .diag-sub { font-size: 11px; color: #94a3b8; }
+  .op-icon { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; margin-right: 6px; border-radius: 3px; }
+  .map-bg-layer { position: relative; overflow: hidden; }
+  .map-bg-layer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--map-bg, none);
+    background-size: cover;
+    background-position: center;
+    opacity: 0.16;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .map-bg-layer > * { position: relative; z-index: 1; }
+</style>
+<style id="coachChartPolish">
+  #trendChartBox { min-height: 190px; max-height: 220px; height: 210px; display: flex; align-items: center; }
+  #trendChartBox svg { width: 100%; height: 100%; max-height: 210px; }
+</style>
+<style id="coachGridBalance">
+  #mapBarsBox {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #mapBarsBox .map-row {
+    padding: 10px 12px;
+    flex-shrink: 0;
+  }
+  #mapBarsBox::-webkit-scrollbar { width: 6px; }
+  #mapBarsBox::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+  #mapSiteBreakdownBox {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #mapSiteBreakdownBox.is-visible { display: flex; }
+  .site-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .site-col {
+    background: rgba(15, 23, 42, 0.42);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .site-col-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted, #94a3b8);
+    display: flex;
+    justify-content: space-between;
+  }
+  .site-item { display: flex; flex-direction: column; gap: 3px; }
+  .site-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .site-name {
+    color: #e2e8f0;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .site-meta {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+  }
+  .site-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.15);
+    overflow: hidden;
+  }
+  .site-fill-atk { height: 100%; background: var(--atk, #f97316); border-radius: 999px; }
+  .site-fill-def { height: 100%; background: var(--def, #38bdf8); border-radius: 999px; }
+</style>
+<style id="coachExtraTrendsCss">
+  .extra-trends-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 12px;
+    margin-bottom: 12px;
+  }
+  .extra-trends-grid > .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    margin: 0;
+  }
+  .extra-trends-grid .trend-svg-box {
+    margin-top: auto;
+  }
+  .info-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted, #94a3b8);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    cursor: help;
+    user-select: none;
+  }
+  .info-subhint {
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+    margin: 2px 0 8px 0;
+  }
+  .trend-svg-box svg {
+    width: 100%;
+    height: 118px;
+    display: block;
+    overflow: visible;
+  }
+</style>
+
+<style id="coachUiPolishCss">
+  .mates-toolbar {
+      margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .mates-search {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12.5px;
+  }
+  .mates-count {
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  #matesTagList.tag-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+    max-height: 176px;
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+  }
+  #matesTagList .pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    font-size: 12px;
+    background: var(--panel-3);
+    border: 1px solid rgba(255,255,255,0.06);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #matesTagList .pill.kdx-mate {
+    border-color: rgba(56, 189, 248, 0.35);
+  }
+  .trend-legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .trend-legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .trend-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .trend-swatch {
+    width: 12px;
+    height: 3px;
+    border-radius: 99px;
+    display: inline-block;
+  }
+</style>
+
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Siege Coach</h1>
+      <span id="brandSub">Player · All Playlists</span> <select id="playlistFilter" style="margin-left:8px;padding:3px 8px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.28);font-size:12px;cursor:pointer;"><option value="ALL">All Playlists</option><option value="Ranked">Ranked</option></select>
+    </div>
+    <div class="controls">
+      <select id="stackFilter">
+    <option value="ALL">Stack: All</option>
+    <option value="Solo">Solo</option>
+    <option value="Duo">Duo</option>
+    <option value="3-Stack">3-Stack</option>
+    <option value="4-Stack">4-Stack</option>
+    <option value="5-Stack">5-Stack</option>
+  </select>
+      <select id="roleFilter">
+        <option value="ALL">Role: All</option>
+        <option value="Attack">Attack</option>
+        <option value="Defense">Defense</option>
+      </select>
+      <select id="mapFilter">
+        <option value="ALL">Map: All</option>
+      </select>
+      <button id="resetFilterBtn" class="ghost-warn" onclick="resetFilters()" style="display:none;">Reset Filter</button>
+      <button id="watcherBtn" class="toggle-off" onclick="toggleWatcher()" title="Toggle auto-sync after match ends">Auto-Sync: ...</button>
+      <button id="syncBtn" class="primary" onclick="runSync()">Refresh</button>
+      <button onclick="openFolder()" title="Open data folder">CSVs / Folder</button>
+      <button type="button" class="btn" id="copyGeminiPromptBtn" title="Copy current stats and coaching prompt to paste into any AI">Copy AI Prompt</button>
+      <button onclick="openSettings()" title="Open settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="kpis" id="kpiRow"></div>
+
+    <div class="insights-grid">
+      <div class="diagnosis" id="diagnosisBox">Lade Ranked-Daten...</div>
+      <div class="style-box" id="styleBox">Computing playstyle &amp; ML insights...</div>
+    </div>
+
+    <div id="syncLog" class="sync-log"></div>
+
+    <!-- Visual Charts Top: Formkurve + Map Attack/Defense Split -->
+    <div class="vis-grid-top">
+      <section class="card" title="Round win % per match (green >=50%, red <50%) with a 3-match rolling trendline, ordered from oldest on the left to newest (#1) on the right and automatically averaged into buckets above 30 matches.">
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:180px;"><h2 style="margin:0;white-space:nowrap;font-size:15px;">Match History &amp; Trendline (Round-Win %)</h2><span class="info-pill" style="flex-shrink:0;" title="Round win % per match (green >=50%, red <50%) with a 3-match rolling trendline, ordered from oldest on the left to newest (#1) on the right and automatically averaged into buckets above 30 matches.">i</span></div>
+          <div class="legend" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0;">
+            <span><i class="dot" style="background:var(--good)"></i>Win ≥50%</span>
+            <span><i class="dot" style="background:var(--bad)"></i>Win &lt;50%</span>
+            <span><i class="dot" style="background:var(--accent)"></i>3er-Trend</span>
+            <select id="trendWindowSelect" style="flex-shrink:0;white-space:nowrap;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.25);border-radius:6px;padding:2px 6px;font-size:11px;"><option value="10">Last 10 matches</option><option value="20" selected>Last 20 matches</option><option value="30">Last 30 matches</option><option value="all">All matches</option></select>
+          </div>
+        </div>
+        <div id="trendChartBox"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Map Profile (Click to filter map)</h2>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--atk)"></i>Attack</span>
+            <span><i class="dot" style="background:var(--def)"></i>Defense</span>
+          </div>
+        </div>
+        <div class="map-bars" id="mapBarsBox"></div>
+      </section>
+    </div>
+
+<div class="extra-trends-grid" id="extraTrendsGrid">
+  <section class="card" title="KOST (% of rounds with a kill, survival, or teammate trade within 8s) vs. Untraded % (% of deaths without a quick trade or follow-up kill). High KOST with low win % points to close rounds or team calls; high Untraded % points to risky solo peeks.">
+    <div class="card-head">
+      <h2>KOST % &amp; Untraded Deaths</h2>
+      <span class="info-pill" title="KOST (% of rounds with a kill, survival, or teammate trade within 8s) vs. Untraded % (% of deaths without a quick trade or follow-up kill). High KOST with low win % points to close rounds or team calls; high Untraded % points to risky solo peeks.">i</span>
+    </div>
+    <div class="info-subhint"><span class="trend-legend-items"><span class="trend-legend-item"><i class="trend-swatch" style="background:#22c55e"></i>KOST %</span><span class="trend-legend-item"><i class="trend-swatch" style="background:#ef4444"></i>Untraded %</span></span></div>
+    <div class="trend-svg-box" id="kostUntradedTrendBox"></div>
+  </section>
+
+  <section class="card" title="Separate Attack and Defense win % trends across matches to spot one-sided slumps early and adjust warmup or operator picks instead of hiding them in a single combined average.">
+    <div class="card-head">
+      <h2>ATK vs. DEF Trend</h2>
+      <span class="info-pill" title="Separate Attack and Defense win % trends across matches to spot one-sided slumps early and adjust warmup or operator picks instead of hiding them in a single combined average.">i</span>
+    </div>
+    <div class="info-subhint"><span class="trend-legend-items"><span class="trend-legend-item"><i class="trend-swatch" style="background:#38bdf8"></i>ATK Win %</span><span class="trend-legend-item"><i class="trend-swatch" style="background:#f59e0b"></i>DEF Win %</span></span></div>
+    <div class="trend-svg-box" id="atkDefTrendBox"></div>
+  </section>
+</div>
+
+
+    <!-- Visual Charts Mid: Timing Histogram + Operator & Stack Cards -->
+    <div class="vis-grid-mid">
+      <section class="card">
+        <div class="card-head">
+          <h2>Round Timing (When do you get kills / when do you die?)</h2>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--good)"></i>Kills</span>
+            <span><i class="dot" style="background:var(--bad)"></i>Deaths</span>
+          </div>
+        </div>
+        <div class="timing-bars" id="timingBarsBox"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Top Operators &amp; Stack Impact</h2>
+          <span class="hint" style="margin:0;">min. 2 rounds</span>
+        </div>
+        <div class="op-split" id="opCardsBox"></div>
+        <div class="stack-strip" id="stackStripBox"></div>
+      </section>
+    </div>
+
+    <!-- Bottom Review: Compact Match Selector + Event Timeline -->
+    <div class="review-grid">
+      <section class="card">
+        <div class="card-head">
+          <h2>Matches (<span id="matchCountLbl">0</span>)</h2>
+          <span class="hint" style="margin:0;">Click shows round timeline</span>
+        </div>
+        <div class="match-list" id="matchListBox"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 id="roundsHeading">Round Timeline</h2>
+          <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="onlyLossToggle" onchange="renderAll()" />
+            Losses only
+          </label>
+        </div>
+        <div class="round-list" id="roundsBox">Select a ranked match on the left.</div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Einstellungs-Modal -->
+  <div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this) closeSettings()">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Siege Coach — Settings</h2>
+        <button onclick="closeSettings()">✕</button>
+      </div>
+
+      <div class="field">
+        <label>Your Ubisoft handle</label>
+        <input id="setPlayerName" type="text" placeholder="Player" style="width:100%;" />
+      </div>
+
+      <div class="field">
+        <label>Tracked Teammates (for duo / stack detection)</label>
+        <div class="row-inline">
+          <input id="newMateInput" type="text" placeholder="Add Ubisoft name (e.g. SquadMate.EU)" onkeydown="if(event.key==='Enter'){event.preventDefault(); addMate();}" />
+          <button type="button" onclick="addMate()">Add</button>
+        </div>
+        <div class="mates-toolbar">
+      <input id="matesFilterInput" class="mates-search" type="text" placeholder="Filter teammates (e.g. .KDX or name)..." oninput="renderMatesTags()" />
+      <span id="matesCountBadge" class="mates-count">0</span>
+    </div>
+    <div id="matesTagList" class="tag-list"></div>
+        <div class="hint">Saving automatically updates the ranked export.</div>
+      </div>
+
+      <div class="field" id="syncWarnSettingField">
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;margin:0;">
+      <input id="setShowSyncWarning" type="checkbox" style="width:15px;height:15px;cursor:pointer;" />
+      <span>Warn before refreshing while a match may be in progress</span>
+    </label>
+    <div class="hint">Prevents accidental replay syncs during active matches.</div>
+  </div>
+
+  <div id="settingsStatus" class="hint"></div>
+
+      <div class="modal-foot">
+        <button onclick="closeSettings()">Cancel</button>
+        <button id="saveSettingsBtn" class="primary" onclick="saveSettings()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFENDER_OPS = new Set([
+      "Smoke","Mute","Castle","Pulse","Doc","Rook","Kapkan","Tachanka",
+      "Jager","Bandit","Frost","Valkyrie","Caveira","Echo","Mira","Lesion",
+      "Ela","Vigil","Maestro","Alibi","Clash","Kaid","Mozzie","Warden",
+      "Goyo","Wamai","Oryx","Melusi","Aruni","Thunderbird","Thorn",
+      "Azami","Solis","Fenrir","Tubarao","Skopos"
+    ]);
+
+    let allMatches = [];
+    let selectedMatchId = null;
+    let watcherEnabled = false;
+    let settingsState = { playerName: "Player", teammates: [] };
+    let draftMates = [];
+
+    function resolveRoundFriends(r, matesOverride) {
+      const matesList = Array.isArray(matesOverride)
+        ? matesOverride
+        : (settingsState && Array.isArray(settingsState.teammates) ? settingsState.teammates : []);
+      const mateMap = new Map();
+      for (const m of matesList) {
+        const clean = String(m || "").trim();
+        if (clean) mateMap.set(clean.toLowerCase(), clean);
+      }
+      if (!r || typeof r !== "object") return [];
+      const extraNames = [];
+      for (const field of ["teammates", "players", "roster", "squad"]) {
+        if (Array.isArray(r[field])) {
+          for (const item of r[field]) {
+            if (typeof item === "string") extraNames.push(item);
+            else if (item && typeof item === "object") {
+              for (const k of ["name", "username", "player", "displayName"]) {
+                if (item[k]) extraNames.push(String(item[k]));
+              }
+            }
+          }
+        }
+      }
+      for (const evList of ["kills", "deaths"]) {
+        if (Array.isArray(r[evList])) {
+          for (const ev of r[evList]) {
+            if (ev && typeof ev === "object") {
+              for (const k of ["player", "victim", "killer", "username", "name"]) {
+                if (ev[k]) extraNames.push(String(ev[k]));
+              }
+            }
+          }
+        }
+      }
+      const found = [];
+      const seen = new Set();
+      for (const rawName of extraNames) {
+        const low = String(rawName || "").trim().toLowerCase();
+        if (low && mateMap.has(low)) {
+          const canonical = mateMap.get(low);
+          if (!seen.has(canonical.toLowerCase())) {
+            seen.add(canonical.toLowerCase());
+            found.push(canonical);
+          }
+        }
+      }
+      if (found.length) return found;
+      const tmList = Array.isArray(r && r.teammates) ? r.teammates : null;
+      if (tmList && tmList.length > 0) {
+        const seen = [];
+        const seenLower = new Set();
+        for (const tm of tmList) {
+          const uname = String((tm && tm.username) || "").trim();
+          const low = uname.toLowerCase();
+          if (low && mateMap.has(low) && !seenLower.has(low)) {
+            seenLower.add(low);
+            seen.push(mateMap.get(low));
+          }
+        }
+        return seen;
+      }
+      return Array.isArray(r && resolveRoundFriends(r)) ? resolveRoundFriends(r) : [];
+    }
+
+    function resolveRoundStack(r, matesOverride) {
+      const matesList = Array.isArray(matesOverride)
+        ? matesOverride
+        : (settingsState && Array.isArray(settingsState.teammates) ? settingsState.teammates : []);
+      const mateSet = new Set(matesList.map(m => String(m || "").trim().toLowerCase()).filter(Boolean));
+      const tmList = Array.isArray(r && r.teammates) ? r.teammates : null;
+      if (tmList && tmList.length > 0) {
+        const friendCount = resolveRoundFriends(r, matesList).length;
+        const stackNum = 1 + friendCount;
+        return stackNum === 1 ? "Solo" : (stackNum === 2 ? "Duo" : `${stackNum}-Stack`);
+      }
+      return (r && r.stack) || "Solo";
+    }
+
+    function inferRole(r) {
+      const op = r.operator || "";
+      if (op && op !== "Unknown") {
+        return DEFENDER_OPS.has(op) ? "Defense" : "Attack";
+      }
+      return r.role || "Unknown";
+    }
+
+    function wrClass(pct) {
+      if (pct >= 65) return "good";
+      if (pct >= 50) return "warn";
+      return "bad";
+    }
+
+    function fmtSec(sec) {
+      if (typeof sec !== "number" || sec < 0) return "?";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60).toString().padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function resetFilters() {
+      document.getElementById("stackFilter").value = "ALL";
+      document.getElementById("roleFilter").value = "ALL";
+      document.getElementById("mapFilter").value = "ALL";
+      document.getElementById("onlyLossToggle").checked = false;
+      renderAll();
+    }
+
+    function toggleMapFilter(mapName) {
+      const sel = document.getElementById("mapFilter");
+      sel.value = (sel.value === mapName) ? "ALL" : mapName;
+      renderAll();
+    }
+
+    async function openFolder() {
+  try {
+    const res = await fetch("/api/open-folder", { method: "POST" });
+    if (res && res.ok) return;
+  } catch (_) {}
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = ".csv";
+  inp.multiple = true;
+  inp.click();
+}
+
+    function applyWatcherUi(status) {
+      const btn = document.getElementById("watcherBtn");
+      watcherEnabled = Boolean(status && status.enabled);
+      const isRunning = Boolean(status && status.running);
+      if (!status || !status.exists) {
+        btn.className = "toggle-off";
+        btn.textContent = "Auto-Sync: Fehlt";
+        return;
+      }
+      if (watcherEnabled) {
+        btn.className = "toggle-on";
+        btn.textContent = isRunning ? "Auto-Sync: An" : "Auto-Sync: Bereit";
+      } else {
+        btn.className = "toggle-off";
+        btn.textContent = "Auto-Sync: Off";
+      }
+    }
+
+    async function refreshWatcherStatus() {
+      try {
+        const resp = await fetch("/api/watcher");
+        applyWatcherUi(await resp.json());
+      } catch (_) {}
+    }
+
+    async function toggleWatcher() {
+      const btn = document.getElementById("watcherBtn");
+      btn.disabled = true;
+      try {
+        const resp = await fetch("/api/watcher", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: !watcherEnabled })
+        });
+        applyWatcherUi(await resp.json());
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadSettings() {
+      try {
+        const resp = await fetch("/api/settings");
+        settingsState = await resp.json();
+        if (typeof updatePlaylistLabel === "function") updatePlaylistLabel();
+        const duoLabel = "Duo";
+        document.querySelector('#stackFilter option[value="Duo"]').textContent = duoLabel;
+      } catch (_) {}
+    }
+
+    function sortMatesList(list) {
+  return [...(list || [])].sort((a, b) => {
+    const aKdx = /\.kdx$/i.test(String(a).trim()) ? 0 : 1;
+    const bKdx = /\.kdx$/i.test(String(b).trim()) ? 0 : 1;
+    if (aKdx !== bKdx) return aKdx - bKdx;
+    return String(a).localeCompare(String(b), undefined, { sensitivity: "base" });
+  });
+}
+
+function renderMatesTags() {
+  const box = document.getElementById("matesTagList");
+  const countEl = document.getElementById("matesCountBadge");
+  const filterInp = document.getElementById("matesFilterInput");
+  if (!box) return;
+
+  const query = (filterInp ? filterInp.value : "").trim().toLowerCase();
+  const sorted = sortMatesList(draftMates);
+  const filtered = query ? sorted.filter(m => String(m).toLowerCase().includes(query))
+    : sorted;
+
+  if (countEl) {
+    countEl.textContent = query ? `${filtered.length} / ${sorted.length}` : `${sorted.length} Mates`;
+  }
+
+  box.innerHTML = filtered.map((m) => {
+    const safeName = String(m);
+    const isKdx = /\.kdx$/i.test(safeName.trim());
+    const escapedAttr = safeName.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const escapedJs = safeName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `<span class="pill${isKdx ? " kdx-mate" : ""}" title="${escapedAttr}"><span>${escapedAttr}</span><button type="button" onclick="removeMateByName('${escapedJs}')" title="Entfernen">&times;</button></span>`;
+  }).join("") || `<span class="hint">${query ? "No filter matches." : "No teammates configured."}</span>`;
+}
+
+function removeMateByName(name) {
+  const target = String(name || "").toLowerCase();
+  const idx = draftMates.findIndex(m => String(m).toLowerCase() === target);
+  if (idx !== -1) {
+    draftMates.splice(idx, 1);
+    renderMatesTags();
+  }
+}
+
+function removeMate(idx) {
+  draftMates.splice(idx, 1);
+  renderMatesTags();
+}
+
+function addMate() {
+  const inp = document.getElementById("newMateInput");
+  if (!inp) return;
+  const rawNames = inp.value.split(",").map(s => s.trim()).filter(Boolean);
+  if (!rawNames.length) return;
+
+  const selfName = (document.getElementById("setPlayerName")?.value || settingsState.playerName || "").trim().toLowerCase();
+  let added = false;
+
+  for (const name of rawNames) {
+    const lower = name.toLowerCase();
+    if (selfName && lower === selfName) continue;
+    const exists = draftMates.some(m => String(m).trim().toLowerCase() === lower);
+    if (!exists) {
+      draftMates.push(name);
+      added = true;
+    }
+  }
+
+  inp.value = "";
+  if (added) {
+    renderMatesTags();
+  }
+}
+
+    function openSettings() {
+      draftMates = [...(settingsState.teammates || [])];
+      document.getElementById("setPlayerName").value = settingsState.playerName || "Player";
+      document.getElementById("settingsStatus").textContent = "";
+      renderMatesTags();
+      document.getElementById("settingsModal").classList.add("open");
+    }
+
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+
+    async function saveSettings() {
+      const btn = document.getElementById("saveSettingsBtn");
+      const statusEl = document.getElementById("settingsStatus");
+      btn.disabled = true;
+      statusEl.textContent = "Speichere Einstellungen...";
+      try {
+        const resp = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerName: document.getElementById("setPlayerName").value.trim(),
+            teammates: draftMates
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          statusEl.textContent = "Error while saving.";
+          return;
+        }
+        settingsState = data;
+        await loadSettings();
+        if (data.reexported) await loadData();
+        closeSettings();
+      } catch (err) {
+        statusEl.textContent = "Error: " + err;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+function opIconHtml(opName) {
+  const slug = String(opName || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!slug) return "";
+  return `<img class="op-icon" src="assets/ops/${slug}.svg" alt="" onerror="if(!this.dataset.triedPng){this.dataset.triedPng='1';this.src='assets/ops/${slug}.png';}else{this.style.display='none';}">`;
+}
+
+const MAP_ID_ALIASES = {
+  "398899676157": "Fortress",
+  "409325881472": "Villa",
+  "430788891316": "Theme Park",
+  "439976373310": "Lair",
+  "447442858240": "Coastline",
+  "453996545976": "Stadium Alpha",
+  "454245490351": "Tower",
+  "441842102525": "Emerald Plains",
+  "434715462383": "Oregon",
+  "441825219764": "Outback",
+  "436375283234": "Coastline",
+  "441408792952": "Kanal",
+  "446546313105": "House",
+  "CalypsoCasino": "House",
+  "419965653950": "Calypso Casino",
+  "459939189294": "Presidential Plane",
+  "408127340483": "Yacht",
+  "447445273533": "Stadium Alpha"
+};
+function normalizeMapLabel(raw) {
+  const canonical = {
+    "ClubHouse": "Clubhouse",
+    "Clubhouse": "Clubhouse",
+    "KafeDostoyevsky": "Kafe Dostoyevsky",
+    "Kafe Dostoyevsky": "Kafe Dostoyevsky",
+    "NighthavenLabs": "Nighthaven Labs",
+    "Nighthaven Labs": "Nighthaven Labs",
+    "Plane": "Presidential Plane",
+    "Presidential Plane": "Presidential Plane",
+    "ThemePark": "Theme Park",
+    "Theme Park": "Theme Park",
+    "EmeraldPlains": "Emerald Plains",
+    "Emerald Plains": "Emerald Plains",
+    "HerefordBase": "Hereford Base",
+    "Hereford Base": "Hereford Base",
+    "StadiumAlpha": "Stadium Alpha",
+    "Stadium Alpha": "Stadium Alpha",
+    "StadiumBravo": "Stadium Bravo",
+    "Stadium Bravo": "Stadium Bravo"
+  };
+  let s = String(raw || "").trim();
+  s = s.replace(/(Y10|Y11)$/i, "");
+  if (canonical[s]) return canonical[s];
+  const m = s.match(/^Map\((\d+)\)$/i) || s.match(/^(\d+)$/);
+  const id = m ? m[1] : null;
+  if (id && MAP_ID_ALIASES[id]) {
+    const mapped = MAP_ID_ALIASES[id];
+    return canonical[mapped] || mapped;
+  }
+  return s || "Unknown";
+}
+function mapBgStyle(mapName) {
+  mapName = normalizeMapLabel(mapName);
+  const slug = String(mapName || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!slug) return "";
+  if (!window.__r6MapExts || !window.__r6MapExts[slug]) return ""; const ext = window.__r6MapExts[slug]; const altExt = (ext === 'jpg') ? 'png' : 'jpg'; return (!window.__r6MapExts || !window.__r6MapExts[slug]) ? "" : `--map-bg: url('assets/maps/${slug}.${ext}'), url('assets/maps/${slug}.${altExt}')`;
+}
+
+function escHtml(v) {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderCoachStructured(data) {
+  let headline = data.headline || "";
+  let improve = data.improve || "";
+  let keep = data.keep || "";
+  let matchNote = data.matchNote || "";
+
+  if (!improve && !keep && typeof data.summary === "string" && data.summary.includes(" | ")) {
+    let rawSummary = data.summary;
+    const matchMarkers = [" | Selected match: ", " \u00b7 Selected match ", " ? Selected match ", " \u00b7 Gew\u00e4hltes Match "];
+    for (const marker of matchMarkers) {
+      if (rawSummary.includes(marker)) {
+        const partsSplit = rawSummary.split(marker);
+        rawSummary = partsSplit[0];
+        if (partsSplit[1] && !matchNote) {
+          matchNote = partsSplit[1].replace(/^[\s?\u00b7?]+|[.]+$/g, "").trim();
+        }
+        break;
+      }
+    }
+    const colonIdx = rawSummary.indexOf(": ");
+    if (colonIdx !== -1 && !headline) headline = rawSummary.slice(0, colonIdx);
+    const rest = colonIdx !== -1 ? rawSummary.slice(colonIdx + 2) : rawSummary;
+    for (const seg of rest.split(" | ")) {
+      const s = seg.trim();
+      if (s.startsWith("Improve:") && !improve) improve = s.replace(/^Improve:\s*/, "");
+      else if (s.startsWith("Keep:") && !keep) keep = s.replace(/^Keep:\s*/, "");
+    }
+  }
+
+  if (!improve && !keep && !headline) {
+    return `<div class="coach-line">${escHtml(data.summary || "")}</div>`;
+  }
+
+  const parts = [];
+  if (headline || matchNote) {
+    parts.push(
+      `<div class="coach-top-row">` +
+      `<span class="coach-headline">${escHtml(headline)}</span>` +
+      (matchNote ? `<span class="coach-match-pill">${escHtml(matchNote)}</span>` : "") +
+      `</div>`
+    );
+  }
+  if (improve) {
+    parts.push(
+      `<div class="coach-row coach-row-improve">` +
+      `<span class="coach-tag">IMPROVE</span>` +
+      `<span>${escHtml(improve)}</span>` +
+      `</div>`
+    );
+  }
+  if (keep) {
+    parts.push(
+      `<div class="coach-row coach-row-keep">` +
+      `<span class="coach-tag">KEEP</span>` +
+      `<span>${escHtml(keep)}</span>` +
+      `</div>`
+    );
+  }
+  return parts.join("");
+}
+
+async function updateStyleFindings() {
+  const box = document.getElementById("styleBox");
+  if (!box) return;
+
+  let contentEl = box.querySelector(".coach-structured-body");
+  let badge = box.querySelector(".coach-thinking-badge");
+  if (!contentEl) {
+    const initialText = box.textContent || "";
+    box.textContent = "";
+
+    contentEl = document.createElement("div");
+    contentEl.className = "coach-structured-body";
+    contentEl.textContent = initialText;
+
+    badge = document.createElement("span");
+    badge.className = "coach-thinking-badge";
+    badge.setAttribute("aria-live", "polite");
+    badge.setAttribute("aria-label", "Aktualisiert Analyse");
+    badge.innerHTML = '<span class="coach-thinking-dot"></span>';
+
+    box.appendChild(contentEl);
+    box.appendChild(badge);
+  }
+
+  badge.classList.add("is-active");
+  try {
+    const resp = await fetch("/api/local-coach", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        selectedMatchId,
+        filters: {
+          playlist: (document.getElementById("playlistFilter") && document.getElementById("playlistFilter").value) || "ALL",
+          stack: document.getElementById("stackFilter").value,
+          role: document.getElementById("roleFilter").value,
+          map: document.getElementById("mapFilter").value
+        }
+      })
+    });
+    const data = await resp.json();
+    if (resp.ok && data.ok) {
+      contentEl.innerHTML = renderCoachStructured(data);
+    }
+  } catch (_) {
+  } finally {
+    badge.classList.remove("is-active");
+  }
+}
+
+    function filteredRounds() {
+      const st = document.getElementById("stackFilter").value;
+      const rl = document.getElementById("roleFilter").value;
+      const mp = document.getElementById("mapFilter").value;
+      const out = [];
+      for (const m of (Array.isArray(allMatches) ? allMatches : [])) {
+        for (const r of (m.rounds || [])) {
+          const effRole = inferRole(r);
+          if (st !== "ALL" && resolveRoundStack(r) !== st) continue;
+          if (rl !== "ALL" && effRole !== rl) continue;
+          const rMapNorm = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(r.map) : r.map;
+          if (mp !== "ALL" && rMapNorm !== mp) continue;
+          out.push({ match: m, round: r, effRole });
+        }
+      }
+      return out;
+    }
+
+        function renderTrendSvg(matchEntries) {
+      const box = document.getElementById("trendChartBox");
+      const rawChrono = [...matchEntries].reverse();
+      const selWin = document.getElementById("trendWindowSelect");
+      const winMode = (selWin && selWin.value) || localStorage.getItem("r6_trend_window") || "20";
+      const startOffset = winMode === "all" ? 0 : Math.max(0, rawChrono.length - (parseInt(winMode, 10) || 20));
+      const slicedChrono = rawChrono.slice(startOffset);
+      const maxBars = 30;
+
+      let ordered = [];
+      if (slicedChrono.length > maxBars) {
+        const bSize = Math.ceil(slicedChrono.length / maxBars);
+        for (let s = 0; s < slicedChrono.length; s += bSize) {
+          const grp = slicedChrono.slice(s, s + bSize);
+          const totalW = grp.reduce((acc, [, e]) => acc + e.rounds.filter(r => r.wonRound).length, 0);
+          const totalN = grp.reduce((acc, [, e]) => acc + e.rounds.length, 0);
+          const exactPct = totalN > 0 ? (totalW / totalN) * 100 : 0;
+          const matchPcts = grp.map(([, e]) => {
+            const ew = e.rounds.filter(r => r.wonRound).length;
+            return e.rounds.length ? (ew / e.rounds.length) * 100 : 0;
+          });
+          const avgMatchPct = matchPcts.length ? matchPcts.reduce((a, b) => a + b, 0) / matchPcts.length : 0;
+          const dates = grp.map(([, e]) => String(e.match?.timestamp || e.match?.sourceFolder || "").slice(0, 10)).filter(Boolean);
+          const dateSpan = dates.length > 1 && dates[0] !== dates[dates.length - 1]
+            ? `${dates[0]}..${dates[dates.length - 1]}`
+            : (dates[0] || "n/a");
+          const maps = Array.from(new Set(grp.map(([, e]) => e.rounds[0]?.map).filter(m => m && m !== "Unknown")));
+          const mapSummary = maps.length ? maps.join(", ") : "Map n/a";
+          const stacks = Array.from(new Set(grp.map(([, e]) => resolveRoundStack(e.rounds[0]) || "Solo")));
+          const stackSummary = stacks.join(", ");
+          const lastMid = grp[grp.length - 1][0];
+          const lastEntry = grp[grp.length - 1][1];
+          ordered.push([
+            lastMid,
+            {
+              ...lastEntry,
+              isBundle: true,
+              bundleCount: grp.length,
+              totalW,
+              totalN,
+              exactPct,
+              avgMatchPct,
+              dateSpan,
+              mapSummary,
+              stackSummary
+            }
+          ]);
+        }
+      } else {
+        ordered = slicedChrono.map(([mid, entry]) => {
+          const w = entry.rounds.filter(r => r.wonRound).length;
+          const n = entry.rounds.length;
+          const exactPct = n > 0 ? (w / n) * 100 : 0;
+          const mapName = entry.rounds[0]?.map || entry.match?.map || "Unknown Map";
+          const stack = resolveRoundStack(entry.rounds[0]) || "Solo";
+          const ts = String(entry.match?.timestamp || entry.match?.sourceFolder || "").slice(0, 10) || "n/a";
+          return [
+            mid,
+            {
+              ...entry,
+              isBundle: false,
+              bundleCount: 1,
+              totalW: w,
+              totalN: n,
+              exactPct,
+              avgMatchPct: exactPct,
+              dateSpan: ts,
+              mapSummary: mapName,
+              stackSummary: stack
+            }
+          ];
+        });
+      }
+
+      if (ordered.length < 1) {
+        box.innerHTML = `<div class="hint">No matches for the current filter.</div>`;
+        return;
+      }
+      const W = 640, H = 185, padL = 36, padR = 16, padT = 18, padB = 28;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const y50 = padT + plotH * 0.5;
+
+      const items = ordered.map(([mid, entry], idx) => {
+        const pct = entry.exactPct;
+        const winSlice = ordered.slice(Math.max(0, idx - 2), idx + 1);
+        const rollPct = winSlice.reduce((acc, [, e]) => acc + e.exactPct, 0) / winSlice.length;
+
+        const slotW = plotW / ordered.length;
+        const barW = Math.min(28, Math.max(8, slotW * 0.56));
+        const cx = padL + idx * slotW + slotW / 2;
+        const barH = (pct / 100) * plotH;
+        const barY = padT + plotH - barH;
+        const rollY = padT + plotH - (rollPct / 100) * plotH;
+        const numLabel = `#${ordered.length - idx}`;
+        const tip = entry.isBundle
+          ? `${numLabel} Bundle (${entry.bundleCount} matches, ${entry.dateSpan}, ${entry.mapSummary}, ${entry.stackSummary}): ${Math.round(pct)}% round win (${entry.totalW}/${entry.totalN} rounds · avg ${Math.round(entry.avgMatchPct)}%/match)`
+          : `${numLabel} ${entry.mapSummary} (${entry.dateSpan}, ${entry.stackSummary}): ${Math.round(pct)}% round win (${entry.totalW}/${entry.totalN} rounds)`;
+        return { mid, idx, cx, barW, barH, barY, rollY, pct: Math.round(pct), rollPct: Math.round(rollPct), numLabel, tip };
+      });
+
+      const barsHtml = items.map(it => {
+        const fill = it.pct >= 50 ? "#22c55e" : "#ef4444";
+        const stroke = it.mid === selectedMatchId ? `stroke="#38bdf8" stroke-width="2.6"` : "";
+        return `
+          <rect x="${(it.cx - it.barW / 2).toFixed(1)}" y="${it.barY.toFixed(1)}" width="${it.barW.toFixed(1)}" height="${Math.max(2, it.barH).toFixed(1)}" rx="3" fill="${fill}" fill-opacity="0.82" ${stroke} style="cursor:pointer" onclick="selectMatch('${it.mid.replace(/'/g, "\'")}')">
+            <title>${it.tip.replace(/"/g, "&quot;")}</title>
+          </rect>
+          <text x="${it.cx.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" fill="#8b949e" font-size="10">${it.numLabel}</text>
+        `;
+      }).join("");
+
+      const trendPoly = items.length >= 2 ? `<polyline points="${items.map(it => `${it.cx.toFixed(1)},${it.rollY.toFixed(1)}`).join(" ")}" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`
+        : "";
+
+      const trendDots = items.map(it =>
+        `<circle cx="${it.cx.toFixed(1)}" cy="${it.rollY.toFixed(1)}" r="3" fill="#38bdf8"><title>3-Bar Trend at ${it.numLabel}: ${it.rollPct}%</title></circle>`
+      ).join("");
+
+      box.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:185px; display:block;">
+          <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#222c3a" stroke-dasharray="3,3" />
+          <line x1="${padL}" y1="${y50}" x2="${W - padR}" y2="${y50}" stroke="#8b949e" stroke-opacity="0.35" stroke-dasharray="4,4" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#2a3441" />
+          <text x="4" y="${padT + 4}" fill="#8b949e" font-size="10">100%</text>
+          <text x="8" y="${y50 + 4}" fill="#8b949e" font-size="10">50%</text>
+          <text x="12" y="${padT + plotH + 4}" fill="#8b949e" font-size="10">0%</text>
+          ${barsHtml}
+          ${trendPoly}
+          ${trendDots}
+        </svg>
+      `;
+    }
+
+    function renderAll() {
+      const st = document.getElementById("stackFilter").value;
+      const rl = document.getElementById("roleFilter").value;
+      const mp = document.getElementById("mapFilter").value;
+      const hasFilter = (st !== "ALL" || rl !== "ALL" || mp !== "ALL");
+      document.getElementById("resetFilterBtn").style.display = hasFilter ? "inline-block" : "none";
+
+      const pairs = filteredRounds();
+      const rounds = pairs.filter(x => !(window.isAbandonedMatch && window.isAbandonedMatch(x.match))).map(x => x.round);
+
+      const matchGroups = new Map();
+      for (const { match, round } of pairs) {
+        const mid = match.sourceFolder || match.matchID || match.timestamp;
+        if (!matchGroups.has(mid)) matchGroups.set(mid, []);
+        matchGroups.get(mid).push(round);
+      }
+      const totalMatches = matchGroups.size;
+      let matchWins = 0;
+      for (const mRounds of matchGroups.values()) {
+        const mw = mRounds.filter(r => r.wonRound).length;
+        if (mw > (mRounds.length - mw)) matchWins += 1;
+      }
+      const matchWinPct = totalMatches ? ((matchWins / totalMatches) * 100).toFixed(1) : "0.0";
+      const totalRounds = rounds.length;
+      const wins = rounds.filter(r => r.wonRound).length;
+      const winPct = totalRounds ? ((wins / totalRounds) * 100).toFixed(1) : "0.0";
+      const kills = rounds.reduce((acc, r) => acc + (r.kills || []).length, 0);
+      const deaths = rounds.reduce((acc, r) => acc + (r.deaths || []).length, 0);
+      const hs = rounds.reduce((acc, r) => acc + (r.kills || []).filter(k => k.headshot).length, 0);
+      const hsPct = kills ? ((hs / kills) * 100).toFixed(0) : "0";
+      const untraded = rounds.reduce((acc, r) => acc + (r.untradedDeaths || 0), 0);
+      const untradedPct = deaths ? ((untraded / deaths) * 100).toFixed(0) : "0";
+
+      // KOST-Näherung: Kill geholt, Überlebt (0 Deaths), oder Death wurde innerhalb 8s gerevenged
+      const kostRounds = rounds.filter(r => {
+        const k = (r.kills || []).length > 0;
+        const dList = r.deaths || [];
+        const surv = dList.length === 0;
+        const traded = dList.some(d => d.revengeTradedWithin8s);
+        return k || surv || traded;
+      }).length;
+      const kostPct = totalRounds ? ((kostRounds / totalRounds) * 100).toFixed(0) : "0";
+
+      const deltas = [];
+      for (const r of rounds) {
+        for (const d of (r.deaths || [])) {
+          if (typeof d.nextTeamKillDeltaSec === "number") deltas.push(d.nextTeamKillDeltaSec);
+        }
+      }
+      const avgDelta = deltas.length ? (deltas.reduce((a, b) => a + b, 0) / deltas.length).toFixed(1) : "–";
+
+      document.getElementById("kpiRow").innerHTML = `
+        <div class="card kpi-card">
+          <div class="kpi-label">Win % (Matches / Rounds)</div>
+          <div class="kpi-val ${wrClass(parseFloat(matchWinPct))}">${matchWinPct}% <span style="font-size:15px; color:var(--muted);">/ ${winPct}%</span></div>
+          <div class="kpi-sub">${matchWins}/${totalMatches} Matches · ${wins}/${totalRounds} Rounds</div>
+          <div class="kpi-bar"><span style="width:${matchWinPct}%; background:var(--good);"></span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">K/D &amp; Headshots</div>
+          <div class="kpi-val">${(kills / Math.max(1, deaths)).toFixed(2)}</div>
+          <div class="kpi-sub">${kills}K / ${deaths}D · ${hsPct}% HS</div>
+          <div class="kpi-bar"><span style="width:${Math.min(100, parseFloat(hsPct))}%; background:var(--accent);"></span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">KOST-Quote</div>
+          <div class="kpi-val ${wrClass(parseFloat(kostPct))}">${kostPct}%</div>
+          <div class="kpi-sub">${kostRounds} / ${totalRounds} active rounds</div>
+          <div class="kpi-bar"><span style="width:${kostPct}%; background:var(--accent);"></span></div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Untraded Deaths</div>
+          <div class="kpi-val warn">${untradedPct}%</div>
+          <div class="kpi-sub">${untraded}/${deaths} · Avg ${avgDelta}s follow-up</div>
+          <div class="kpi-bar"><span style="width:${untradedPct}%; background:var(--warn);"></span></div>
+        </div>
+      `;
+
+      const atk = pairs.filter(x => x.effRole === "Attack").map(x => x.round);
+      const def = pairs.filter(x => x.effRole === "Defense").map(x => x.round);
+      const atkWr = atk.length ? ((atk.filter(r => r.wonRound).length / atk.length) * 100).toFixed(1) : "–";
+      const defWr = def.length ? ((def.filter(r => r.wonRound).length / def.length) * 100).toFixed(1) : "–";
+      const defNum = parseFloat(defWr);
+      const atkNum = parseFloat(atkWr);
+      const sideGap = (!Number.isNaN(defNum) && !Number.isNaN(atkNum)) ? (defNum - atkNum) : 0;
+      const candidates = [];
+      if (Number(untradedPct) >= 65) {
+        candidates.push({ score: Number(untradedPct), text: `Focus: ${untradedPct}% Untraded (${untraded}/${deaths}, Avg ${avgDelta}s) – play closer to teammates for faster follow-up trades.` });
+      }
+      if (Math.abs(sideGap) >= 8 && def.length >= 10 && atk.length >= 10) {
+        const weaker = sideGap < 0 ? "Defense" : "Attack";
+        candidates.push({ score: Math.abs(sideGap) * 2.2, text: `Focus: ${weaker} (${sideGap < 0 ? defWr : atkWr}% across ${sideGap < 0 ? def.length : atk.length} rounds R) zieht nach – Setups und Utility auf dieser Seite priorisieren.` });
+      }
+      if (Number(kostPct) < 60) {
+        candidates.push({ score: 60 - Number(kostPct), text: `Focus: KOST at ${kostPct}% – finish more rounds with a kill, objective/plant, or survival.` });
+      }
+      const focusMsg = candidates.length ? candidates.sort((a, b) => b.score - a.score)[0].text : `Focus: KOST (${kostPct}%) and Untraded (${untradedPct}%) im Soll ? Konstanz und Mid-Round-Calls halten.`;
+
+      document.getElementById("diagnosisBox").innerHTML = `
+        <div class="diag-chip">
+          <span class="diag-chip-label">Defense Win</span>
+          <span class="diag-chip-val">${defWr}%</span>
+          <span class="diag-chip-sub">${def.length} rounds</span>
+        </div>
+        <div class="diag-chip">
+          <span class="diag-chip-label">Attack Win</span>
+          <span class="diag-chip-val">${atkWr}%</span>
+          <span class="diag-chip-sub">${atk.length} rounds</span>
+        </div>
+        <div class="diag-chip">
+          <span class="diag-chip-label">KOST</span>
+          <span class="diag-chip-val">${kostPct}%</span>
+          <span class="diag-chip-sub">Round impact</span>
+        </div>
+        <div class="diag-chip">
+          <span class="diag-chip-label">Untraded</span>
+          <span class="diag-chip-val">${untradedPct}%</span>
+          <span class="diag-chip-sub">${untraded}/${deaths} untraded</span>
+        </div>
+        <div class="diag-focus">${focusMsg}</div>
+      `;
+
+      // Map Visual Bars
+      const mapAgg = {};
+      for (const { round: r, effRole } of pairs) {
+        const mName = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(r.map || "Unknown") : (r.map || "Unknown");
+        if (!mapAgg[mName]) mapAgg[mName] = { r: 0, w: 0, atkR: 0, atkW: 0, defR: 0, defW: 0, untr: 0, d: 0 };
+        mapAgg[mName].r += 1;
+        if (r.wonRound) mapAgg[mName].w += 1;
+        mapAgg[mName].untr += (r.untradedDeaths || 0);
+        mapAgg[mName].d += (r.deaths || []).length;
+        if (effRole === "Attack") {
+          mapAgg[mName].atkR += 1;
+          if (r.wonRound) mapAgg[mName].atkW += 1;
+        } else if (effRole === "Defense") {
+          mapAgg[mName].defR += 1;
+          if (r.wonRound) mapAgg[mName].defW += 1;
+        }
+      }
+      const mapList = Object.entries(mapAgg).sort((a, b) => b[1].r - a[1].r);
+      document.getElementById("mapBarsBox").innerHTML = mapList.map(([mName, s]) => {
+        const totPct = Math.round((s.w / s.r) * 100);
+        const atkPct = s.atkR ? Math.round((s.atkW / s.atkR) * 100) : 0;
+        const defPct = s.defR ? Math.round((s.defW / s.defR) * 100) : 0;
+        const untrPct = s.d ? Math.round((s.untr / s.d) * 100) : 0;
+        return `
+          <div class="map-row map-bg-layer" style="${mapBgStyle(mName)}" onclick="toggleMapFilter('${mName.replace(/'/g, "\\'")}')">
+            <div class="map-row-top">
+              <strong>${mName}</strong>
+              <div class="map-row-meta">
+                <span>${s.r} rounds</span>
+                <span class="warn">${untrPct}% Untraded</span>
+                <strong class="${wrClass(totPct)}">${totPct}% Win</strong>
+              </div>
+            </div>
+            <div class="dual-bar">
+              <div>
+                <div class="side-label"><span>ATK (${s.atkR})</span><span>${s.atkR ? atkPct + "%" : "–"}</span></div>
+                <div class="side-track"><div class="side-fill-atk" style="width:${atkPct}%"></div></div>
+              </div>
+              <div>
+                <div class="side-label"><span>DEF (${s.defR})</span><span>${s.defR ? defPct + "%" : "–"}</span></div>
+                <div class="side-track"><div class="side-fill-def" style="width:${defPct}%"></div></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="hint">No maps for filter.</div>`;
+
+      let siteBox = document.getElementById("mapSiteBreakdownBox");
+      if (!siteBox) {
+        const mapBox = document.getElementById("mapBarsBox");
+        if (mapBox && mapBox.parentElement) {
+          siteBox = document.createElement("div");
+          siteBox.id = "mapSiteBreakdownBox";
+          mapBox.parentElement.appendChild(siteBox);
+        }
+      }
+      if (siteBox) {
+        if (mapList.length === 1) {
+          const activeMap = mapList[0][0];
+          const siteAgg = { Attack: {}, Defense: {} };
+          let missingSiteCount = 0;
+          for (const { round: r, effRole } of pairs) {
+            const mName = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(r.map || "Unknown") : (r.map || "Unknown");
+            if (mName !== activeMap) continue;
+            if (effRole !== "Attack" && effRole !== "Defense") continue;
+            const rawSite = String(r.site || "").trim();
+            if (!rawSite || rawSite.toLowerCase() === "unknown") {
+              missingSiteCount += 1;
+              continue;
+            }
+            if (!siteAgg[effRole][rawSite]) {
+              siteAgg[effRole][rawSite] = { r: 0, w: 0, k: 0, d: 0 };
+            }
+            const entry = siteAgg[effRole][rawSite];
+            entry.r += 1;
+            if (r.wonRound) entry.w += 1;
+            entry.k += (r.kills || []).length;
+            entry.d += (r.deaths || []).length;
+          }
+
+          const renderSiteCol = (roleLabel, bucket, fillClass) => {
+            const items = Object.entries(bucket).sort((a, b) => {
+              const wrA = a[1].w / Math.max(1, a[1].r);
+              const wrB = b[1].w / Math.max(1, b[1].r);
+              if (Math.abs(wrB - wrA) > 0.001) return wrB - wrA;
+              return b[1].r - a[1].r;
+            });
+            if (!items.length) {
+              return `<div class="site-col"><div class="site-col-title"><span>${roleLabel} Sites</span><span>?</span></div><div class="hint">Keine Site-Daten</div></div>`;
+            }
+            const rowsHtml = items.map(([sName, st]) => {
+              const pct = Math.round((st.w / st.r) * 100);
+              const kd = (st.k / Math.max(1, st.d)).toFixed(2);
+              const shortName = sName.replace(/\bRoom\b/gi, "").replace(/\s+,/g, ",").replace(/\s{2,}/g, " ").trim();
+              return `
+                <div class="site-item" title="${escHtml(sName)} ? ${st.w}/${st.r} wins, ${st.k}K/${st.d}D (${kd} K/D)">
+                  <div class="site-item-top">
+                    <span class="site-name">${escHtml(shortName)}</span>
+                    <span class="site-meta"><strong class="${wrClass(pct)}">${pct}%</strong> (${st.w}/${st.r}) ? ${kd} K/D</span>
+                  </div>
+                  <div class="site-track"><div class="${fillClass}" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join("");
+            return `<div class="site-col"><div class="site-col-title"><span>${roleLabel} Sites</span><span>${items.length}</span></div>${rowsHtml}</div>`;
+          };
+
+          const noteHtml = missingSiteCount > 0
+            ? `<div class="hint" style="font-size:11px;">${missingSiteCount} Runde(n) ohne erfasste Bombsite ausgeblendet.</div>`
+            : "";
+
+          siteBox.innerHTML = `
+            <div class="site-grid">
+              ${renderSiteCol("Attack", siteAgg.Attack, "site-fill-atk")}
+              ${renderSiteCol("Defense", siteAgg.Defense, "site-fill-def")}
+            </div>
+            ${noteHtml}
+          `;
+          siteBox.classList.add("is-visible");
+        } else {
+          siteBox.innerHTML = "";
+          siteBox.classList.remove("is-visible");
+        }
+      }
+
+
+      // Timing Histogram (0-45s, 45-90s, 90-135s, 135s+)
+      const buckets = [
+        { lbl: "0:00–0:45", sub: "Entry / Roam", k: 0, d: 0 },
+        { lbl: "0:45–1:30", sub: "Mid-Round", k: 0, d: 0 },
+        { lbl: "1:30–2:15", sub: "Execute", k: 0, d: 0 },
+        { lbl: "2:15+", sub: "Late / Plant", k: 0, d: 0 }
+      ];
+      for (const r of rounds) {
+        for (const k of (r.kills || [])) {
+          const t = k.timeInSeconds ?? 0;
+          const idx = t < 45 ? 0 : (t < 90 ? 1 : (t < 135 ? 2 : 3));
+          buckets[idx].k += 1;
+        }
+        for (const d of (r.deaths || [])) {
+          const t = d.timeInSeconds ?? 0;
+          const idx = t < 45 ? 0 : (t < 90 ? 1 : (t < 135 ? 2 : 3));
+          buckets[idx].d += 1;
+        }
+      }
+      const maxVal = Math.max(1, ...buckets.flatMap(b => [b.k, b.d]));
+      document.getElementById("timingBarsBox").innerHTML = buckets.map(b => {
+        const kh = Math.max(4, Math.round((b.k / maxVal) * 105));
+        const dh = Math.max(4, Math.round((b.d / maxVal) * 105));
+        return `
+          <div class="t-col">
+            <div class="t-pair">
+              <div class="t-bar" style="height:${kh}px; background:var(--good);"><span>${b.k}</span></div>
+              <div class="t-bar" style="height:${dh}px; background:var(--bad);"><span>${b.d}</span></div>
+            </div>
+            <div class="t-lbl">${b.lbl}</div>
+            <div class="t-sub">${b.sub}</div>
+          </div>
+        `;
+      }).join("");
+
+      // Top Operators (Attack & Defense) + Stack Strip
+      const opAgg = {};
+      for (const { round: r, effRole } of pairs) {
+        const op = r.operator || "Unknown";
+        if (op === "Unknown") continue;
+        const key = `${effRole}|${op}`;
+        if (!opAgg[key]) opAgg[key] = { role: effRole, op, r: 0, w: 0, k: 0, d: 0 };
+        opAgg[key].r += 1;
+        if (r.wonRound) opAgg[key].w += 1;
+        opAgg[key].k += (r.kills || []).length;
+        opAgg[key].d += (r.deaths || []).length;
+      }
+      const opsAll = Object.values(opAgg).filter(x => x.r >= 2);
+      const topAtk = opsAll.filter(x => x.role === "Attack").sort((a, b) => (b.w / b.r) - (a.w / a.r) || b.r - a.r).slice(0, 3);
+      const topDef = opsAll.filter(x => x.role === "Defense").sort((a, b) => (b.w / b.r) - (a.w / a.r) || b.r - a.r).slice(0, 3);
+
+      const renderOpCol = (title, color, list) => `
+        <div>
+          <div class="op-group-title" style="color:${color};">${title}</div>
+          ${list.map(o => {
+            const pct = Math.round((o.w / o.r) * 100);
+            const kd = (o.k / Math.max(1, o.d)).toFixed(2);
+            return `<div class="op-card">
+              <div><strong>${opIconHtml(o.op)}${o.op}</strong> <span style="color:var(--muted);">(${o.r} R)</span></div>
+              <div><span class="${wrClass(pct)}" style="font-weight:700;">${pct}%</span> <span style="color:var(--muted);">· ${kd} K/D</span></div>
+            </div>`;
+          }).join("") || `<div class="hint">Not enough rounds.</div>`}
+        </div>
+      `;
+      document.getElementById("opCardsBox").innerHTML =
+        renderOpCol("Attack Picks", "var(--atk)", topAtk) +
+        renderOpCol("Defense Picks", "var(--def)", topDef);
+
+      const stackAgg = {};
+      for (const r of rounds) {
+        const key = resolveRoundStack(r);
+        if (!stackAgg[key]) stackAgg[key] = { r: 0, w: 0, rev: 0 };
+        stackAgg[key].r += 1;
+        if (r.wonRound) stackAgg[key].w += 1;
+        stackAgg[key].rev += (r.deaths || []).filter(d => d.revengeTradedWithin8s).length;
+      }
+      document.getElementById("stackStripBox").innerHTML = Object.entries(stackAgg)
+        .sort((a, b) => b[1].r - a[1].r)
+        .map(([lbl, s]) => {
+          const pct = Math.round((s.w / s.r) * 100);
+          return `<div class="stack-chip">
+            <div style="display:flex; justify-content:space-between;"><strong>${lbl}</strong><span class="${wrClass(pct)}" style="font-weight:700;">${pct}%</span></div>
+            <div style="color:var(--muted); font-size:11px;">${s.r} rounds · ${s.rev} revenge ≤8s</div>
+          </div>`;
+        }).join("");
+
+      // Matches & Trend SVG
+      window.filteredPairs = pairs;
+      const byMatch = new Map();
+      for (const { match, round, effRole } of pairs) {
+        const mid = match.sourceFolder || match.matchID || match.timestamp;
+        if (!byMatch.has(mid)) byMatch.set(mid, { match, rounds: [] });
+        byMatch.get(mid).rounds.push({ ...round, _effRole: effRole });
+      }
+      const matchEntries = Array.from(byMatch.entries()).sort(([, a], [, b]) => {
+        const ta = String(a?.match?.timestamp || a?.match?.matchID || a?.match?.sourceFolder || "");
+        const tb = String(b?.match?.timestamp || b?.match?.matchID || b?.match?.sourceFolder || "");
+        return tb.localeCompare(ta);
+      });
+      document.getElementById("matchCountLbl").textContent = matchEntries.length;
+
+      if (!matchEntries.some(([id]) => id === selectedMatchId)) {
+        selectedMatchId = matchEntries.length ? matchEntries[0][0] : null;
+      }
+
+      renderTrendSvg(matchEntries);
+
+      document.getElementById("matchListBox").innerHTML = matchEntries.map(([mid, entry]) => {
+        const mRounds = entry.rounds;
+        const mWins = mRounds.filter(r => r.wonRound).length;
+        const mWr = mRounds.length ? Math.round((mWins / mRounds.length) * 100) : 0;
+        const mKills = mRounds.reduce((a, r) => a + (r.kills || []).length, 0);
+        const mDeaths = mRounds.reduce((a, r) => a + (r.deaths || []).length, 0);
+        const mapName = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(mRounds[0]?.map || "Unknown") : (mRounds[0]?.map || "Unknown");
+        const stack = resolveRoundStack(mRounds[0]) || "Solo";
+        const ts = String(entry.match.timestamp || entry.match.sourceFolder || "").slice(0, 16).replace("T", " ");
+        const selClass = mid === selectedMatchId ? "selected" : "";
+        return `
+          <div class="match-item ${selClass}" style="${mapBgStyle(mapName)}" onclick="selectMatch('${mid.replace(/'/g, "\\'")}')">
+            <div>
+              <div><strong>${mapName}</strong> <span class="pill">${stack}</span>${(typeof getMatchType === "function" && getMatchType(entry.match)) ? ` <span class="pill">${escHtml(getMatchType(entry.match))}</span>` : ""}</div>
+              <div style="font-size:11.5px; color:var(--muted);">${ts}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="${wrClass(mWr)}" style="font-weight:700;">${mWins}:${mRounds.length - mWins} (${mWr}%)</div>
+              <div style="font-size:11.5px; color:var(--muted);">${mKills}K / ${mDeaths}D</div>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="hint">No matches for filter.</div>`;
+
+      renderRounds(byMatch.get(selectedMatchId));
+      updateStyleFindings();
+    }
+
+    
+        function formatHitZoneName(raw) {
+          const s = String(raw || "").trim().toLowerCase();
+          const map = {
+            head: "Head",
+            body: "Body",
+            chest: "Chest",
+            stomach: "Stomach",
+            pelvis: "Pelvis",
+            neck: "Neck",
+            left_arm: "L. Arm",
+            right_arm: "R. Arm",
+            left_upper_arm: "L. Upper Arm",
+            right_upper_arm: "R. Upper Arm",
+            left_forearm: "L. Forearm",
+            right_forearm: "R. Forearm",
+            left_hand: "L. Hand",
+            right_hand: "R. Hand",
+            left_leg: "L. Leg",
+            right_leg: "R. Leg",
+            left_upper_leg: "L. Upper Leg",
+            right_upper_leg: "R. Upper Leg",
+            left_lower_leg: "L. Lower Leg",
+            right_lower_leg: "R. Lower Leg",
+            left_foot: "L. Foot",
+            right_foot: "R. Foot",
+          };
+          if (map[s]) return map[s];
+          return s.split("_").filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+        }
+
+        function renderTrackerRoundHtml(r) {
+          const td = r && r.trackerDamage;
+          if (!td || typeof td !== "object") return "";
+          const outDmg = Number(td.outgoingDamage || 0);
+          const incDmg = Number(td.incomingDamage || 0);
+
+          const sumHits = (zObj) => {
+            if (!zObj || typeof zObj !== "object") return 0;
+            return Object.values(zObj).reduce((acc, v) => acc + Number((v && v.hits) || 0), 0);
+          };
+
+          const buildZonePills = (zObj, isOut) => {
+            if (!zObj || typeof zObj !== "object") return [];
+            return Object.entries(zObj)
+              .map(([zone, info]) => {
+                const hits = Number((info && info.hits) || 0);
+                const dmg = Number((info && info.damage) || 0);
+                return { zone, hits, dmg };
+              })
+              .filter(x => x.hits > 0 || x.dmg > 0)
+              
+              .map(x => {
+                const isHead = isOut && String(x.zone).toLowerCase() === "head";
+                const lbl = escHtml(formatHitZoneName(x.zone));
+                return `<span class="zpill${isHead ? " hs" : ""}">${lbl}: ${x.dmg} (${x.hits}h)</span>`;
+              });
+          };
+
+          const outHitsTotal = sumHits(td.outgoingHitZones);
+          const incHitsTotal = sumHits(td.incomingHitZones);
+
+          const summaryBar = `
+            <div class="dmg-bar">
+              <span class="dmg-chip out">Out <strong>${outDmg}</strong><span>(${outHitsTotal}h)</span></span>
+              <span class="dmg-chip in">In <strong>${incDmg}</strong><span>(${incHitsTotal}h)</span></span>
+            </div>
+          `;
+
+          const opps = Array.isArray(td.opponents) ? td.opponents : [];
+          const activeOpps = opps.filter(o => {
+            if (!o || typeof o !== "object") return false;
+            return Number(o.outgoingDamage || 0) > 0 || Number(o.incomingDamage || 0) > 0;
+          });
+
+          if (!activeOpps.length) return summaryBar;
+
+          const rowsHtml = activeOpps.map(o => {
+            const pName = escHtml(o.playerName || "Opponent");
+            const pOp = escHtml(o.operator || "");
+            const oOut = Number(o.outgoingDamage || 0);
+            const oIn = Number(o.incomingDamage || 0);
+            const oOutHits = sumHits(o.outgoingHitLocations);
+            const oInHits = sumHits(o.incomingHitLocations);
+            const oOutPills = buildZonePills(o.outgoingHitLocations, true);
+            const oInPills = buildZonePills(o.incomingHitLocations, false);
+
+            return `
+              <div class="dmg-opp-row">
+                <div class="dmg-side-dealt">
+                  <div>Dealt: <strong>${oOut}</strong> (${oOutHits}h)</div>
+                  ${oOutPills.length ? `<div class="dmg-opp-zones">${oOutPills.join("")}</div>` : ""}
+                </div>
+                <div class="dmg-opp-center">
+                  <div>${pName}</div>
+                  ${pOp ? `<span class="dmg-opp-op">${pOp}</span>` : ""}
+                </div>
+                <div class="dmg-side-taken">
+                  <div>Taken: <strong>${oIn}</strong> (${oInHits}h)</div>
+                  ${oInPills.length ? `<div class="dmg-opp-zones">${oInPills.join("")}</div>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            ${summaryBar}
+            <details class="dmg-zones">
+              <summary>Opponents (${activeOpps.length})</summary>
+              <div class="dmg-opp-table">${rowsHtml}</div>
+            </details>
+          `;
+        }
+
+            function renderRounds(entry) {
+      const box = document.getElementById("roundsBox");
+      const heading = document.getElementById("roundsHeading");
+      const onlyLosses = document.getElementById("onlyLossToggle").checked;
+      if (!entry) {
+        heading.textContent = "Round Timeline";
+        box.textContent = "No rounds selected.";
+        return;
+      }
+      const mapName = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(entry.rounds[0]?.map || "Unknown") : (entry.rounds[0]?.map || "Unknown");
+      const shown = onlyLosses ? entry.rounds.filter(r => !r.wonRound) : entry.rounds;
+      heading.textContent = `Round Timeline — ${mapName} (${shown.length}/${entry.rounds.length})`;
+
+      box.innerHTML = shown.map(r => {
+        const events = [];
+        for (const k of (r.kills || [])) {
+          events.push({
+            t: k.timeInSeconds ?? 999,
+            cls: "kill",
+            txt: `${fmtSec(k.timeInSeconds)} Kill ${k.target || ""}${k.headshot ? " (HS)" : ""}`
+          });
+        }
+        for (const d of (r.deaths || [])) {
+          const traded = Boolean(d.revengeTradedWithin8s);
+          const extra = traded ? `Revenge +${d.revengeDeltaSec}s (${d.revengeBy})`
+            : (typeof d.nextTeamKillDeltaSec === "number" ? `Follow-up +${d.nextTeamKillDeltaSec}s` : "Untraded");
+          events.push({
+            t: d.timeInSeconds ?? 999,
+            cls: traded ? "death-traded" : "death-untraded",
+            txt: `${fmtSec(d.timeInSeconds)} Death vs ${d.byOperator || d.by} · ${extra}`
+          });
+        }
+        events.sort((a, b) => b.t - a.t);
+
+        const tagsHtml = events.length ? `<div class="event-tags">${events.map(e => `<span class="etag ${e.cls}">${e.txt}</span>`).join("")}</div>`
+          : `<div class="event-tags"><span class="etag">Survived without kill/death event</span></div>`;
+
+        const mates = resolveRoundFriends(r).length ? ` · Stack: ${resolveRoundFriends(r).join(", ")}` : "";
+        return `
+          <div class="round-item ${r.wonRound ? "win-border" : "loss-border"}">
+            <div class="round-head">
+              <span>R${Math.max(1, Number(r.roundNumber || 1))} · ${r._effRole} · ${opIconHtml(r.operator)}<strong>${r.operator || "?"}</strong></span>
+              <span class="${r.wonRound ? "good" : "bad"}">${r.wonRound ? "WIN" : "LOSS"}</span>
+            </div>
+            <div class="round-meta">${r.site || ""}${mates}</div>
+            ${tagsHtml}
+            ${renderTrackerRoundHtml(r)}
+          </div>
+        `;
+      }).join("") || `<div class="hint">No rounds for this filter in this match.</div>`;
+    }
+
+    function selectMatch(mid) {
+      selectedMatchId = mid;
+      renderAll();
+    }
+
+    function populateMapFilter() {
+      const sel = document.getElementById("mapFilter");
+      const prev = sel.value;
+      const maps = new Set();
+      for (const m of (Array.isArray(allMatches) ? allMatches : [])) {
+        for (const r of (m.rounds || [])) {
+          if (r.map) maps.add((typeof normalizeMapLabel === "function") ? normalizeMapLabel(r.map) : r.map);
+        }
+      }
+      sel.innerHTML = `<option value="ALL">Map: All</option>` +
+        Array.from(maps).sort().map(mp => `<option value="${mp}">${mp}</option>`).join("");
+      if (maps.has(prev)) sel.value = prev;
+    }
+
+    async function loadData() {
+      const resp = await fetch("/api/ranked");
+      allMatches = await resp.json();
+      populateMapFilter();
+      renderAll();
+    }
+
+    async function runSync() {
+      const btn = document.getElementById("syncBtn");
+      const logEl = document.getElementById("syncLog");
+      btn.disabled = true;
+      btn.textContent = "Syncing...";
+      logEl.style.display = "block";
+      logEl.textContent = "Starting r6_sync.ps1...\n";
+      try {
+        const resp = await fetch("/api/sync", { method: "POST" });
+        const data = await resp.json();
+        logEl.textContent = (data.stdout || "") + (data.stderr ? ("\n" + data.stderr) : "");
+        await loadData();
+      } catch (err) {
+        logEl.textContent += "\nFehler beim Sync: " + err;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Refresh";
+      }
+    }
+
+    document.getElementById("stackFilter").addEventListener("change", renderAll);
+    document.getElementById("roleFilter").addEventListener("change", renderAll);
+    document.getElementById("mapFilter").addEventListener("change", renderAll);
+const twSel = document.getElementById("trendWindowSelect");
+if (twSel && !twSel.dataset.renderAllBound) {
+  twSel.dataset.renderAllBound = "1";
+  twSel.addEventListener("change", renderAll);
+}
+
+    loadSettings();
+    loadData();
+    refreshWatcherStatus();
+  </script>
+
+<script id="coachExtraTrendsJs">
+(function () {
+  function buildPolyPoints(values, width, height, padX, padY) {
+    if (!values.length) return "";
+    if (values.length === 1) {
+      const y = height - padY - (values[0] / 100) * (height - 2 * padY);
+      return `${width / 2},${y.toFixed(1)}`;
+    }
+    const usableW = width - 2 * padX;
+    const usableH = height - 2 * padY;
+    return values.map((v, idx) => {
+      const x = padX + (idx / (values.length - 1)) * usableW;
+      const clamped = Math.max(0, Math.min(100, Number(v) || 0));
+      const y = height - padY - (clamped / 100) * usableH;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+  }
+
+  function renderDualLineSvg(items, seriesA, seriesB, colorA, colorB, labelA, labelB) {
+    if (!items.length) {
+      return `<div class="hint">No matches for filter.</div>`;
+    }
+    const W = 520, H = 112, px = 18, py = 14;
+    const ptsA = buildPolyPoints(seriesA, W, H, px, py);
+    const ptsB = buildPolyPoints(seriesB, W, H, px, py);
+
+    const dots = items.map((m, idx) => {
+      const x = items.length === 1 ? W / 2
+        : px + (idx / (items.length - 1)) * (W - 2 * px);
+      const yA = H - py - ((Math.max(0, Math.min(100, seriesA[idx] || 0))) / 100) * (H - 2 * py);
+      const yB = H - py - ((Math.max(0, Math.min(100, seriesB[idx] || 0))) / 100) * (H - 2 * py);
+      const tip = `${m.bucketLabel || m.label}: ${labelA} ${Math.round(seriesA[idx] || 0)}% – ${labelB} ${Math.round(seriesB[idx] || 0)}% (Click for timeline)`;
+      const clickFn = `if(typeof selectMatch==='function'){selectMatch('${String(m.id || "").replace(/'/g, "\\'")}');}`;
+      return `
+        <g style="cursor:pointer;" onclick="${clickFn}">
+          <title>${tip}</title>
+          <circle cx="${x.toFixed(1)}" cy="${yA.toFixed(1)}" r="3.5" fill="${colorA}" />
+          <circle cx="${x.toFixed(1)}" cy="${yB.toFixed(1)}" r="3.5" fill="${colorB}" />
+        </g>
+      `;
+    }).join("");
+
+    const lastA = Math.round(seriesA[seriesA.length - 1] ?? 0);
+    const lastB = Math.round(seriesB[seriesB.length - 1] ?? 0);
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <line x1="${px}" y1="${H - py}" x2="${W - px}" y2="${H - py}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />
+        <line x1="${px}" y1="${py}" x2="${W - px}" y2="${py}" stroke="rgba(148,163,184,0.12)" stroke-width="1" stroke-dasharray="3,3" />
+        ${items.length > 1 ? `<polyline fill="none" stroke="${colorA}" stroke-width="2.2" points="${ptsA}" />` : ""}
+        ${items.length > 1 ? `<polyline fill="none" stroke="${colorB}" stroke-width="2.2" stroke-dasharray="4,2" points="${ptsB}" />` : ""}
+        ${dots}
+        <text x="${W - px}" y="10" text-anchor="end" fill="#cbd5e1" font-size="10">
+          Latest: ${labelA} ${lastA}% · ${labelB} ${lastB}%
+        </text>
+      </svg>
+    `;
+  }
+
+  function smoothSideSeries(arr, winSize) {
+  let lastKnown = null;
+  const filled = arr.map(v => {
+    if (typeof v === "number" && !Number.isNaN(v)) {
+      lastKnown = v;
+      return v;
+    }
+    return lastKnown;
+  });
+  const firstValid = filled.find(v => typeof v === "number");
+  const baseVal = typeof firstValid === "number" ? firstValid : 50;
+  const norm = filled.map(v => (typeof v === "number" ? v : baseVal));
+
+  return norm.map((_, idx) => {
+    const start = Math.max(0, idx - winSize + 1);
+    const slice = norm.slice(start, idx + 1);
+    return slice.reduce((acc, n) => acc + n, 0) / slice.length;
+  });
+}
+
+function updateExtraTrends() {
+  const kostBox = document.getElementById("kostUntradedTrendBox");
+  const sideBox = document.getElementById("atkDefTrendBox");
+  if (!kostBox || !sideBox) return;
+
+  const pairs = ((typeof filteredPairs !== "undefined" && Array.isArray(filteredPairs)) ? filteredPairs : []).filter(x => !(window.isAbandonedMatch && window.isAbandonedMatch(x && x.match)));
+  const byMatch = new Map();
+  for (const item of pairs) {
+    const m = item.match || {};
+    const r = item.round || {};
+    const role = item.effRole || r.role || "Unknown";
+    const mid = m.sourceFolder || m.matchID || m.timestamp || "match";
+    if (!byMatch.has(mid)) {
+      const rawMap = r.map || m.map || "Match";
+      const label = (typeof normalizeMapLabel === "function") ? normalizeMapLabel(rawMap) : rawMap;
+      byMatch.set(mid, {
+        id: mid,
+        label,
+        ts: m.timestamp || "",
+        rounds: [],
+        roles: []
+      });
+    }
+    byMatch.get(mid).rounds.push(r);
+    byMatch.get(mid).roles.push(role);
+  }
+
+  function bucketSeries(entries, winMode) {
+let sliced = (winMode === "all") ? entries : entries.slice(-Math.max(1, parseInt(winMode, 10) || 20));
+const maxPts = 30;
+if (sliced.length <= maxPts) return sliced.map((e, i) => ({ ...e, bucketLabel: `M${i + 1} · ${e.label}`, count: 1 }));
+const bSize = Math.ceil(sliced.length / maxPts);
+const out = [];
+for (let s = 0; s < sliced.length; s += bSize) {
+  const grp = sliced.slice(s, s + bSize);
+  const startIdx = s + 1, endIdx = s + grp.length;
+  const rangeTag = startIdx === endIdx ? `M${startIdx}` : `M${startIdx}-${endIdx}`;
+  const maps = Array.from(new Set(grp.map(g => g.label))).slice(0, 2).join("/");
+  out.push({ id: grp[grp.length - 1].id, label: `${rangeTag} (${grp.length}m)`, bucketLabel: `${rangeTag} · ${maps} (avg ${grp.length} matches)`, ts: grp[grp.length - 1].ts, rounds: grp.flatMap(g => g.rounds), roles: grp.flatMap(g => g.roles), count: grp.length });
+}
+return out;
+}
+const selEl = document.getElementById("trendWindowSelect");
+const savedWin = localStorage.getItem("r6_trend_window") || "20";
+if (selEl && !selEl.dataset.bound) { selEl.value = savedWin; selEl.dataset.bound = "1"; selEl.addEventListener("change", () => { localStorage.setItem("r6_trend_window", selEl.value); updateExtraTrends(); }); }
+const activeWin = selEl ? selEl.value : savedWin;
+const sortedMatches = Array.from(byMatch.values()).sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+const matchArr = bucketSeries(sortedMatches, activeWin);
+  const kostSeries = [];
+  const untrSeries = [];
+  const atkSeries = [];
+  const defSeries = [];
+
+  for (const entry of matchArr) {
+    const rList = entry.rounds;
+    const totalR = rList.length || 1;
+    let kostHits = 0;
+    let deathsTotal = 0;
+    let deathsUntraded = 0;
+    let atkR = 0, atkW = 0, defR = 0, defW = 0;
+
+    rList.forEach((r, idx) => {
+      const kills = r.kills || [];
+      const deaths = r.deaths || [];
+      const traded = deaths.some(d => Boolean(d.revengeTradedWithin8s) || typeof d.nextTeamKillDeltaSec === "number");
+      const survived = deaths.length === 0;
+      const objective = Boolean(r.planted || r.defused || r.objectiveAction);
+      if (kills.length > 0 || survived || traded || objective) kostHits += 1;
+
+      for (const d of deaths) {
+        deathsTotal += 1;
+        const isTraded = Boolean(d.revengeTradedWithin8s) || typeof d.nextTeamKillDeltaSec === "number";
+        if (!isTraded) deathsUntraded += 1;
+      }
+
+      const role = entry.roles[idx] || r.role || "";
+      if (role === "Attack") {
+        atkR += 1;
+        if (r.wonRound) atkW += 1;
+      } else if (role === "Defense") {
+        defR += 1;
+        if (r.wonRound) defW += 1;
+      }
+    });
+
+    kostSeries.push((kostHits / totalR) * 100);
+    untrSeries.push(deathsTotal ? (deathsUntraded / deathsTotal) * 100 : 0);
+    const rawAtk = atkR ? (atkW / atkR) * 100 : null;
+    const rawDef = defR ? (defW / defR) * 100 : null;
+    atkSeries.push(rawAtk);
+    defSeries.push(rawDef);
+  }
+
+  const win = Math.min(4, Math.max(2, Math.ceil(matchArr.length / 4)));
+  const atkSmooth = smoothSideSeries(atkSeries, win);
+  const defSmooth = smoothSideSeries(defSeries, win);
+  const avg = (arr) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+
+  kostBox.innerHTML = renderDualLineSvg(
+    matchArr, kostSeries, untrSeries,
+    "#22c55e", "#ef4444", "KOST", "Untraded"
+  );
+  sideBox.innerHTML = renderDualLineSvg(
+    matchArr, atkSmooth, defSmooth,
+    "#38bdf8", "#f59e0b", "ATK", "DEF"
+  );
+
+  const kostLeg = document.getElementById("kostUntradedLegend");
+  if (kostLeg) {
+    kostLeg.innerHTML = `
+      <div class="trend-legend-items">
+        <span class="trend-legend-item"><i class="trend-swatch" style="background:#22c55e"></i>KOST – ${avg(kostSeries)}%</span>
+        <span class="trend-legend-item"><i class="trend-swatch" style="background:#ef4444"></i>Untraded – ${avg(untrSeries)}%</span>
+      </div>
+      <span>Click point = Timeline</span>
+    `;
+  }
+
+  const sideLeg = document.getElementById("atkDefLegend");
+  if (sideLeg) {
+    sideLeg.innerHTML = `
+      <div class="trend-legend-items">
+        <span class="trend-legend-item"><i class="trend-swatch" style="background:#38bdf8"></i>ATK Win – ${avg(atkSmooth)}%</span>
+        <span class="trend-legend-item"><i class="trend-swatch" style="background:#f59e0b"></i>DEF Win – ${avg(defSmooth)}%</span>
+      </div>
+      <span>Gl?ttung (${win} Matches)</span>
+    `;
+  }
+}
+
+  function hookRenderAll() {
+    const orig = window.renderAll;
+    if (typeof orig === "function" && !orig._wrappedExtraTrends) {
+      window.renderAll = function (...args) {
+        const res = orig.apply(this, args);
+        try { updateExtraTrends(); } catch (e) {}
+        return res;
+      };
+      window.renderAll._wrappedExtraTrends = true;
+    }
+  }
+
+  hookRenderAll();
+  window.addEventListener("load", () => {
+    hookRenderAll();
+    try { updateExtraTrends(); } catch (e) {}
+  });
+})();
+</script>
+
+<script>
+
+(function setupGeminiCoachingExport() {
+  function cleanText(el) {
+    if (!el) return "";
+    return (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function collectCoachingPrompt() {
+    const blocks = [];
+    document.querySelectorAll("section.card, .card").forEach((card) => {
+      const title = cleanText(card.querySelector("h2, h3, .kpi-label"));
+      const val = cleanText(card.querySelector(".kpi-val"));
+      const sub = cleanText(card.querySelector(".kpi-sub, .trend-legend-items, .info-subhint"));
+      const extra = Array.from(card.querySelectorAll("[class*='val'], [class*='stat'], .pill, .badge"))
+        .map(cleanText)
+        .filter((t, i, a) => t && t !== title && t !== val && t !== sub && !t.startsWith("Shows ") && a.indexOf(t) === i)
+        .slice(0, 4);
+
+      const parts = [val, sub, ...extra].filter(Boolean);
+      let summary = parts.join(" | ");
+      if (!summary) {
+        const full = cleanText(card);
+        summary = full.slice(title.length, title.length + 220).trim();
+      }
+      if (title && summary) {
+        blocks.push(`- ${title}: ${summary}`);
+      }
+    });
+
+    const trackerBlocks = [];
+    document.querySelectorAll(".round-card, .match-card, [data-tracker-out], [data-tracker-in]").forEach((el) => {
+      const outAttr = Number(el.getAttribute("data-tracker-out") || NaN);
+      const inAttr = Number(el.getAttribute("data-tracker-in") || NaN);
+      if (Number.isFinite(outAttr) || Number.isFinite(inAttr)) {
+        trackerBlocks.push(`out=${Number.isFinite(outAttr) ? outAttr : 0}, in=${Number.isFinite(inAttr) ? inAttr : 0}`);
+      }
+    });
+    const dmgSummaryTexts = Array.from(document.querySelectorAll("*"))
+      .map((el) => (el.childElementCount === 0 ? cleanText(el) : ""))
+      .filter((t) => /tracker\s*(out|in|damage)/i.test(t) || /^out\s*\d+.*in\s*\d+/i.test(t))
+      .filter((t, i, arr) => t && t.length <= 140 && arr.indexOf(t) === i)
+      .slice(0, 8);
+
+    const activeFilters = Array.from(document.querySelectorAll("select, input[type='search'], #matesFilterInput"))
+      .map((ctrl) => {
+        const k = ctrl.id || ctrl.name || "filter";
+        const v = (ctrl.value || "").trim();
+        return v ? `${k}=${v}` : "";
+      })
+      .filter(Boolean);
+
+    return [
+      "You are my dedicated Rainbow Six Siege performance and coaching analyst. Ignore code, server, or UI topics; analyze only my gameplay and match data and give me concise, actionable tips for Ranked and my playstyle.",
+      "",
+      "Please structure your response into:",
+      "1. Diagnosis (KOST %, untraded deaths, ATK vs. DEF balance, notable trends)",
+      "2. Concrete adjustments for the next session block (positioning, trade discipline, warmup, operator/map focus)",
+      "3. One targeted question to sharpen the analysis further",
+      "",
+      activeFilters.length ? `Active filters: ${activeFilters.join(", ")}` : "Active filters: ALL",
+      "Dashboard-Daten:",
+      ...blocks.slice(0, 22),
+      ...(dmgSummaryTexts.length ? ["Tracker.gg-Schadensdaten:", ...dmgSummaryTexts.map((x) => `- ${x}`)] : [])
+    ].join("\n");
+  }
+
+  document.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest("#copyGeminiPromptBtn");
+    if (!btn) return;
+    const promptText = collectCoachingPrompt();
+    try {
+      await navigator.clipboard.writeText(promptText);
+      const prev = btn.textContent;
+      btn.textContent = "Kopiert!";
+      setTimeout(() => { btn.textContent = prev; }, 1400);
+    } catch (_) {
+      window.prompt("Kopiere diesen Coaching-Prompt:", promptText);
+    }
+  });
+})();
+
+</script>
+
+
+
+
+
+
+
+<style id="coachVisGridFix">
+.vis-grid-top {
+display: grid;
+grid-template-columns: minmax(0, 1.35fr) minmax(290px, 1fr);
+gap: 16px;
+margin-bottom: 16px;
+align-items: stretch;
+width: 100%;
+max-width: 100%;
+box-sizing: border-box;
+}
+.vis-grid-top > section.card {
+min-width: 0;
+width: 100%;
+max-width: 100%;
+box-sizing: border-box;
+}
+.vis-grid-top .card-head {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+flex-wrap: wrap;
+margin-bottom: 12px;
+}
+.vis-grid-top h2 {
+font-size: 13px;
+margin: 0;
+white-space: nowrap;
+}
+.vis-grid-top .legend {
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
+font-size: 11px;
+}
+@media (max-width: 1080px) {
+.vis-grid-top {
+  grid-template-columns: 1fr;
+}
+}
+</style>
+
+<style id="coachChartStretch">
+.vis-grid-top {
+align-items: stretch !important;
+}
+.vis-grid-top > section.card {
+display: flex !important;
+flex-direction: column !important;
+height: 100% !important;
+}
+#trendChartBox {
+flex: 1 1 auto !important;
+min-height: 260px !important;
+max-height: none !important;
+height: 100% !important;
+display: flex !important;
+align-items: stretch !important;
+}
+#trendChartBox svg {
+width: 100% !important;
+height: 100% !important;
+max-height: none !important;
+}
+</style>
+<!-- Sync Warning Modal -->
+<div id="syncWarnModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+<div style="background:#0f172a;border:1px solid rgba(148,163,184,0.28);border-radius:12px;max-width:420px;width:100%;padding:18px 20px;box-shadow:0 20px 45px rgba(0,0,0,0.55);color:#e2e8f0;font-family:inherit;">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+  <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(245,158,11,0.18);color:#fbbf24;font-weight:700;font-size:13px;">!</span>
+  <h3 style="margin:0;font-size:15px;font-weight:600;color:#f8fafc;">Refresh Warning</h3>
+</div>
+<p style="margin:0 0 14px 0;font-size:13px;line-height:1.5;color:#cbd5e1;">
+  Please do not run a refresh while a match is actively in progress, as incomplete replay files can cause missing or inconsistent round stats.
+</p>
+<label style="display:flex;align-items:center;gap:8px;margin-bottom:16px;font-size:12px;color:#94a3b8;cursor:pointer;user-select:none;">
+  <input type="checkbox" id="syncWarnNeverAgain" style="accent-color:#38bdf8;width:14px;height:14px;cursor:pointer;">
+  <span>Never show again</span>
+</label>
+<div style="display:flex;justify-content:flex-end;gap:8px;">
+  <button type="button" id="syncWarnCancelBtn" style="background:transparent;border:1px solid rgba(148,163,184,0.3);color:#cbd5e1;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;">Cancel</button>
+  <button type="button" id="syncWarnConfirmBtn" class="primary" style="border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;">Refresh anyway</button>
+</div>
+</div>
+</div>
+<script>
+(function() {
+const origRunSync = window.runSync;
+if (typeof origRunSync !== "function") return;
+const modal = document.getElementById("syncWarnModal");
+const chk = document.getElementById("syncWarnNeverAgain");
+const btnCancel = document.getElementById("syncWarnCancelBtn");
+const btnConfirm = document.getElementById("syncWarnConfirmBtn");
+
+window.runSync = function() {
+if (localStorage.getItem("r6_skip_sync_warn") === "1") {
+  return origRunSync.apply(this, arguments);
+}
+chk.checked = false;
+modal.style.display = "flex";
+};
+
+btnCancel.addEventListener("click", function() {
+modal.style.display = "none";
+});
+
+modal.addEventListener("click", function(e) {
+if (e.target === modal) modal.style.display = "none";
+});
+
+btnConfirm.addEventListener("click", function() {
+if (chk.checked) {
+  localStorage.setItem("r6_skip_sync_warn", "1");
+}
+modal.style.display = "none";
+origRunSync();
+});
+})();
+</script>
+
+<!-- Settings Refresh Warning Toggle -->
+<script>
+(function() {
+const chk = document.getElementById("setShowSyncWarning");
+const modal = document.getElementById("settingsModal");
+if (!chk || !modal) return;
+
+function syncCheckboxFromStorage() {
+chk.checked = localStorage.getItem("r6_skip_sync_warn") !== "1";
+}
+
+chk.addEventListener("change", function() {
+if (chk.checked) {
+  localStorage.removeItem("r6_skip_sync_warn");
+} else {
+  localStorage.setItem("r6_skip_sync_warn", "1");
+}
+});
+
+const observer = new MutationObserver(function() {
+if (modal.style.display !== "none" && modal.classList.contains("open")) {
+  syncCheckboxFromStorage();
+} else if (getComputedStyle(modal).display !== "none") {
+  syncCheckboxFromStorage();
+}
+});
+observer.observe(modal, { attributes: true, attributeFilter: ["style", "class"] });
+
+const origOpen = window.openSettings;
+if (typeof origOpen === "function") {
+window.openSettings = function() {
+  const res = origOpen.apply(this, arguments);
+  syncCheckboxFromStorage();
+  return res;
+};
+}
+syncCheckboxFromStorage();
+})();
+</script>
+
+
+
+<!-- Playlist Filter Integration -->
+<script>
+(function() {
+  const sel = document.getElementById("playlistFilter");
+  if (!sel) return;
+  let activePlaylist = localStorage.getItem("r6_playlist_filter") || "ALL";
+
+  window.updatePlaylistLabel = function() {
+    const sub = document.getElementById("brandSub");
+    if (!sub) return;
+    const player = (window.settingsState && settingsState.playerName) || "Player";
+    const plText = sel.value === "ALL" ? "All Playlists" : sel.value;
+    sub.textContent = `${player} · ${plText}`;
+  };
+
+  const MATCH_TYPE_ALIASES = {
+    "22": "Ranked",
+    "7": "Unranked",
+  };
+  function getMatchType(m) {
+    if (!m || typeof m !== "object") return "";
+    const raw = String(m.matchType || m.playlist || m.gamemode || "").trim();
+    const hit = raw.match(/^MatchType\((\d+)\)$/i) || raw.match(/^(\d+)$/);
+    if (hit && MATCH_TYPE_ALIASES[hit[1]]) return MATCH_TYPE_ALIASES[hit[1]];
+    return raw;
+  }
+  window.getMatchType = getMatchType;
+
+  function syncOptionsFromSource(src) {
+    const prev = sel.value || activePlaylist || "ALL";
+    const found = new Set(["Ranked"]);
+    for (const m of (src || [])) {
+      const t = getMatchType(m);
+      if (t) found.add(t);
+    }
+    const ordered = ["ALL", ...Array.from(found).sort(function(a, b) {
+      if (a === "Ranked") return -1;
+      if (b === "Ranked") return 1;
+      return a.localeCompare(b);
+    })];
+    sel.innerHTML = ordered.map(function(val) {
+      const label = val === "ALL" ? "All Playlists" : val;
+      return `<option value="${val}">${label}</option>`;
+    }).join("");
+    sel.value = ordered.includes(prev) ? prev : "ALL";
+    activePlaylist = sel.value;
+    window.updatePlaylistLabel();
+  }
+
+  if (typeof loadData === "function") {
+    const origLoadData = loadData;
+    loadData = async function() {
+      const res = await origLoadData.apply(this, arguments);
+      if (typeof allMatches !== "undefined" && Array.isArray(allMatches)) {
+        syncOptionsFromSource(allMatches);
+        if (typeof renderAll === "function") renderAll();
+      }
+      return res;
+    };
+  }
+
+  if (typeof filteredRounds === "function") {
+    const origFilteredRounds = filteredRounds;
+    filteredRounds = function() {
+      if (typeof allMatches !== "undefined" && Array.isArray(allMatches)) {
+        syncOptionsFromSource(allMatches);
+      }
+      const rows = origFilteredRounds.apply(this, arguments);
+      const chosen = sel.value || "ALL";
+      if (chosen === "ALL") return rows;
+      return rows.filter(function(item) {
+        const m = item && item.match;
+        return getMatchType(m).toLowerCase() === chosen.toLowerCase();
+      });
+    };
+  }
+
+  sel.addEventListener("change", function() {
+    activePlaylist = sel.value;
+    localStorage.setItem("r6_playlist_filter", activePlaylist);
+    window.updatePlaylistLabel();
+    if (typeof renderAll === "function") renderAll();
+  });
+
+  sel.value = activePlaylist;
+  window.updatePlaylistLabel();
+  if (typeof allMatches !== "undefined" && Array.isArray(allMatches) && allMatches.length) {
+    syncOptionsFromSource(allMatches);
+    if (typeof renderAll === "function") renderAll();
+  }
+})();
+</script>
+
+<script>
+(function() {
+  fetch("/api/map-assets")
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(d) {
+      if (d && d.maps && typeof d.maps === "object") {
+        window.__r6MapExts = d.maps;
+        if (typeof renderAll === "function" && typeof allMatches !== "undefined" && Array.isArray(allMatches) && allMatches.length) {
+          renderAll();
+        }
+      }
+    })
+    .catch(function() {});
+})();
+</script>
+<script>
+(function() {
+  window.__r6AbandonedSet = new Set();
+
+  function getMatchKeys(m) {
+    if (!m || typeof m !== "object") return [];
+    return [m.matchID, m.sourceFolder, m.id].filter(Boolean).map(String);
+  }
+
+  window.isAbandonedMatch = function(m) {
+    const keys = getMatchKeys(m);
+    if (keys.some(k => window.__r6AbandonedSet.has(k))) return true;
+    const rounds = (m && Array.isArray(m.rounds)) ? m.rounds : [];
+    if (rounds.length === 1) {
+      const kLen = (rounds[0].kills || []).length;
+      const dLen = (rounds[0].deaths || []).length;
+      if (kLen === 0 && dLen === 0) return true;
+    }
+    return false;
+  };
+
+  
+  function applyAbandonedTimelineLabel() {
+    if (typeof window.isAbandonedMatch !== "function" || typeof allMatches === "undefined") return;
+    const heading = document.getElementById("roundsHeading");
+    const txt = (heading && heading.textContent) || "";
+    const isAb = (Array.isArray(allMatches) ? allMatches : []).some(m => {
+      if (!window.isAbandonedMatch(m)) return false;
+      const keys = [m.matchID, m.sourceFolder, m.id].filter(Boolean).map(String);
+      return keys.some(k => txt.includes(k)) || (m.map && txt.includes(String(m.map)));
+    });
+    if (!isAb) return;
+    document.querySelectorAll("#roundTimelineBox *, .round-list *, .card *").forEach(el => {
+      if (el.children.length === 0 && el.textContent && el.textContent.trim() === "LOSS") {
+        el.textContent = "ABANDONED";
+      }
+    });
+  }
+
+  if (typeof selectMatch === "function") {
+    const origSelectMatch = selectMatch;
+    selectMatch = function() {
+      const res = origSelectMatch.apply(this, arguments);
+      try { applyAbandonedTimelineLabel(); } catch (_) {}
+      return res;
+    };
+  }
+
+  function applyAbandonedStyling() {
+    const box = document.getElementById("matchListBox");
+    if (!box || typeof allMatches === "undefined" || !Array.isArray(allMatches)) return;
+    const abandonedIds = new Set();
+    for (const m of (Array.isArray(allMatches) ? allMatches : [])) {
+      if (window.isAbandonedMatch(m)) {
+        for (const k of getMatchKeys(m)) abandonedIds.add(k);
+      }
+    }
+    box.querySelectorAll(".match-item").forEach(el => {
+      const oc = el.getAttribute("onclick") || "";
+      const hit = Array.from(abandonedIds).some(id => oc.includes(id));
+      if (hit) {
+        el.style.opacity = "0.38";
+        el.style.filter = "grayscale(85%)";
+      }
+    });
+  }
+
+
+
+  if (typeof renderAll === "function") {
+    const origRender = renderAll;
+    renderAll = function() {
+      const res = origRender.apply(this, arguments);
+      try { applyAbandonedStyling(); } catch (_) {}
+      return res;
+    };
+  }
+
+  fetch("/abandoned_matches.json")
+    .then(r => r.ok ? r.json() : [])
+    .then(arr => {
+      if (Array.isArray(arr)) {
+        window.__r6AbandonedSet = new Set(arr.map(String));
+        if (typeof renderAll === "function") renderAll();
+      }
+    })
+    .catch(() => {});
+})();
+</script>
+<script>
+(function() {
+  function isRealAbandonedMatch(m) {
+    if (!m || typeof m !== "object") return false;
+    const keys = [m.matchID, m.sourceFolder, m.id].filter(Boolean).map(String);
+    if (window.__r6AbandonedSet && keys.some(k => window.__r6AbandonedSet.has(k))) return true;
+    const rounds = Array.isArray(m.rounds) ? m.rounds : [];
+    if (rounds.length === 1) {
+      const k = (rounds[0].kills || []).length;
+      const d = (rounds[0].deaths || []).length;
+      if (k === 0 && d === 0) return true;
+    }
+    return false;
+  }
+
+  window.isAbandonedMatch = isRealAbandonedMatch;
+
+  function getOrderedChartMatches() {
+    if (typeof allMatches === "undefined" || !Array.isArray(allMatches)) return [];
+    // matchListBox ist typischerweise neuestes Match zuerst; reverse() ergibt chronologisch links->rechts wie rawChrono
+    const listItems = Array.from(document.querySelectorAll("#matchListBox .match-item"));
+    let orderedMatches = [];
+    if (listItems.length) {
+      const byKey = new Map();
+      for (const m of allMatches) {
+        for (const k of [m.sourceFolder, m.matchID, m.id, m.timestamp]) {
+          if (k) byKey.set(String(k), m);
+        }
+      }
+      const fromDom = [];
+      for (const el of listItems) {
+        const oc = el.getAttribute("onclick") || "";
+        const matchObj = Array.from(byKey.entries()).find(([k]) => oc.includes(k));
+        if (matchObj) fromDom.push(matchObj[1]);
+      }
+      if (fromDom.length) orderedMatches = fromDom.reverse();
+    }
+    if (!orderedMatches.length) {
+      orderedMatches = [...allMatches].sort((a, b) => String(a.timestamp || "").localeCompare(String(b.timestamp || "")));
+    }
+    const selWin = document.getElementById("trendWindowSelect");
+    const winMode = (selWin && selWin.value) || localStorage.getItem("r6_trend_window") || "20";
+    if (winMode !== "all") {
+      const n = Math.max(1, parseInt(winMode, 10) || 20);
+      orderedMatches = orderedMatches.slice(-n);
+    }
+    return orderedMatches;
+  }
+
+  function applyAbandonedChartVisuals() {
+    const box = document.getElementById("trendChartBox");
+    const svg = box && box.querySelector("svg");
+    if (!svg) return;
+
+    const visibleMatches = getOrderedChartMatches();
+    const rects = Array.from(svg.querySelectorAll("rect")).filter(r => {
+      const w = parseFloat(r.getAttribute("width") || "0");
+      const h = parseFloat(r.getAttribute("height") || "0");
+      return w > 2 && w < 80 && h >= 0;
+    });
+    if (!visibleMatches.length || rects.length !== visibleMatches.length) return;
+
+    const abCenters = [];
+    rects.forEach((r, idx) => {
+      const m = visibleMatches[idx];
+      if (!isRealAbandonedMatch(m)) return;
+
+      const rx = parseFloat(r.getAttribute("x") || "0");
+      const rw = parseFloat(r.getAttribute("width") || "0");
+      const ry = parseFloat(r.getAttribute("y") || "0");
+      const rh = parseFloat(r.getAttribute("height") || "0");
+      const baseline = ry + rh;
+      const boxH = 16;
+
+      r.setAttribute("y", String(baseline - boxH));
+      r.setAttribute("height", String(boxH));
+      r.setAttribute("fill", "rgba(100, 116, 139, 0.22)");
+      r.setAttribute("stroke", "rgba(148, 163, 184, 0.65)");
+      r.setAttribute("stroke-width", "1");
+      r.setAttribute("stroke-dasharray", "2,2");
+      abCenters.push(rx + rw / 2);
+    });
+
+    if (!abCenters.length) return;
+
+    const circles = Array.from(svg.querySelectorAll("circle"));
+    const poly = svg.querySelector("polyline");
+    const validPts = [];
+
+    circles.forEach(c => {
+      const cx = parseFloat(c.getAttribute("cx") || "0");
+      const cy = parseFloat(c.getAttribute("cy") || "0");
+      const hitAb = abCenters.some(midX => Math.abs(midX - cx) < 8);
+      if (hitAb) {
+        c.setAttribute("fill", "#64748b");
+        c.setAttribute("r", "2.2");
+        c.setAttribute("opacity", "0.5");
+      } else {
+        validPts.push(`${cx},${cy}`);
+      }
+    });
+
+    if (poly && validPts.length > 1) {
+      poly.setAttribute("points", validPts.join(" "));
+    }
+  }
+
+  function applyAbandonedTimelineBadge() {
+    if (typeof allMatches === "undefined") return;
+    const selId = (typeof selectedMatchId !== "undefined") ? String(selectedMatchId || "") : "";
+    const curMatch = (Array.isArray(allMatches) ? allMatches : []).find(m => {
+      const keys = [m.sourceFolder, m.matchID, m.timestamp, m.id].filter(Boolean).map(String);
+      return selId && keys.includes(selId);
+    });
+    if (!curMatch || !isRealAbandonedMatch(curMatch)) return;
+
+    document.querySelectorAll("section.card *").forEach(el => {
+      if (el.children.length === 0 && el.textContent && el.textContent.trim() === "LOSS") {
+        el.textContent = "ABANDONED";
+        el.style.color = "#94a3b8";
+      }
+    });
+  }
+
+  function syncAbandonedUi() {
+    try { applyAbandonedChartVisuals(); } catch (_) {}
+    try { applyAbandonedTimelineBadge(); } catch (_) {}
+  }
+
+  if (typeof renderTrendSvg === "function") {
+    const origTrend = renderTrendSvg;
+    renderTrendSvg = function() {
+      const res = origTrend.apply(this, arguments);
+      setTimeout(syncAbandonedUi, 0);
+      return res;
+    };
+  }
+
+  if (typeof renderAll === "function") {
+    const origRenderAll = renderAll;
+    renderAll = function() {
+      const res = origRenderAll.apply(this, arguments);
+      setTimeout(syncAbandonedUi, 0);
+      return res;
+    };
+  }
+
+  if (typeof selectMatch === "function") {
+    const origSelectMatch = selectMatch;
+    selectMatch = function() {
+      const res = origSelectMatch.apply(this, arguments);
+      setTimeout(syncAbandonedUi, 0);
+      return res;
+    };
+  }
+
+  window.addEventListener("load", () => setTimeout(syncAbandonedUi, 200));
+})();
+</script>
+<script>
+(function() {
+  function sendHb() {
+    fetch("/api/heartbeat", { method: "POST", keepalive: true }).catch(function() {});
+  }
+  sendHb();
+  setInterval(sendHb, 4000);
+  window.addEventListener("pagehide", function() {
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon("/api/bye", "{}");
+    }
+  });
+})();
+</script>
+</body>
+</html>
+
+
